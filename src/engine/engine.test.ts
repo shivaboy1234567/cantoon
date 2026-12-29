@@ -26,6 +26,28 @@ test('Python preview runner catches missing comma inside print("Total:" total)',
   assert.match(result.syntaxError.plainMessage, /comma/i);
 });
 
+test('Output comparison ignores capitalization (hello/HELLO, total: 6/Total: 6)', async () => {
+  const res1 = await previewExecutionAdapter.run('python', 'total = 6\nprint("total:", total)', [
+    { id: 'c1', label: 'Prints Total: 6', expected: 'Total: 6' },
+  ]);
+  assert.equal(res1.kind, 'ok');
+
+  const res2 = await previewExecutionAdapter.run('python', 'print("HELLO")', [
+    { id: 'c2', label: 'Prints hello', expected: 'hello' },
+  ]);
+  assert.equal(res2.kind, 'ok');
+
+  const res3 = await previewExecutionAdapter.run('python', 'print("hello")', [
+    { id: 'c3', label: 'Prints HELLO', expected: 'HELLO' },
+  ]);
+  assert.equal(res3.kind, 'ok');
+
+  const resWrong = await previewExecutionAdapter.run('python', 'print("goodbye")', [
+    { id: 'c4', label: 'Prints hello', expected: 'hello' },
+  ]);
+  assert.equal(resWrong.kind, 'logic-mismatch');
+});
+
 test('Python preview runner runs Number Guessing Game M4 visible + hidden tests', async () => {
   const code = `secret = 7
 attempts = 1
@@ -157,4 +179,32 @@ test('Safe arithmetic evaluator respects precedence, parentheses, and rejects ba
   assert.equal(evaluateSafeArithmetic(['(', 'pen', '+', 'pad', ')', '*', '2'], { pen: 2, pad: 7 }).value, 18);
   assert.equal(evaluateSafeArithmetic(['tea', '+'], { tea: 3 }).value, null);
   assert.ok(evaluateSafeArithmetic(['(', 'tea'], { tea: 3 }).error);
+});
+
+test('Unit 2 Python preview handles lists, dicts, string tools, and Cafe Order Summary M1–M3', async () => {
+  const listRes = runPythonPreview('items = ["tea", "bun"]\nitems.append("pie")\nprint(items[0], items[-1], len(items))');
+  assert.ok('stdout' in listRes);
+  assert.equal(listRes.stdout, 'tea pie 3');
+
+  const keyErr = runPythonPreview('menu = {"tea": 3}\nprint(menu["coffee"])');
+  assert.ok('syntaxError' in keyErr);
+  assert.match(keyErr.syntaxError.plainMessage, /KeyError|key|menu/i);
+
+  const dictGet = runPythonPreview('menu = {"tea": 3}\nprint(menu.get("coffee", 0))');
+  assert.ok('stdout' in dictGet);
+  assert.equal(dictGet.stdout, '0');
+
+  const strTools = runPythonPreview('raw = "  TeA  "\nprint(raw.strip().lower())');
+  assert.ok('stdout' in strTools);
+  assert.equal(strTools.stdout, 'tea');
+
+  const { PROJECTS } = await import('../data/curriculum.ts');
+  const cafe = PROJECTS.find((p) => p.id === 'cafe-order-summary');
+  assert.ok(cafe, 'Missing cafe-order-summary project');
+  for (const m of cafe.milestones) {
+    const tests = [...m.visibleTests, ...m.hiddenTests];
+    const exec = await previewExecutionAdapter.run('python', m.solutionCode, tests);
+    assert.equal(exec.kind, 'ok', `Milestone ${m.id} solution failed: ${JSON.stringify(exec)}`);
+    assert.equal(exec.testResults.every((t) => t.passed), true);
+  }
 });

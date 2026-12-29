@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -42,10 +42,15 @@ export const HomeScreen: React.FC = () => {
 
   const needsReviewBanner = Object.values(snapshot.concepts).some((c) => c.recommendedReview);
 
-  const guessingGame = PROJECTS[0];
-  const verifiedMilestones = guessingGame.milestones.filter((m) => {
-    const rec = snapshot.projects[`${guessingGame.id}:${m.id}`];
-    return rec?.visiblePassed && rec?.hiddenPassed;
+  const nextUnitId: 'py-unit-1' | 'py-unit-2' = nextLesson.unitId === 'py-unit-2' ? 'py-unit-2' : 'py-unit-1';
+  const [gameUnitTab, setGameUnitTab] = useState<'py-unit-1' | 'py-unit-2'>(nextUnitId);
+  const unitConcepts = CONCEPTS.filter((c) => c.unitId === gameUnitTab);
+
+  const cafeProject = PROJECTS.find((p) => p.id === 'cafe-order-summary');
+  const activeProject = nextUnitId === 'py-unit-2' && cafeProject ? cafeProject : PROJECTS[0];
+  const verifiedMilestones = activeProject.milestones.filter((m) => {
+    const rec = snapshot.projects[`${activeProject.id}:${m.id}`];
+    return m.hiddenTests.length > 0 ? rec?.visiblePassed && rec?.hiddenPassed : rec?.visiblePassed;
   }).length;
   const projectUnlocked = completedCount >= 1 || snapshot.unitSkips['py-unit-1']?.passed;
   const badges = calculateBadges(snapshot);
@@ -76,7 +81,7 @@ export const HomeScreen: React.FC = () => {
                   ? 'You reached today’s goal — rest here or try one more step whenever you like.'
                   : isBrandNew
                     ? 'Ready for your first 5-minute Python lesson?'
-                    : `Next up: Unit 1 · Lesson ${nextLesson.order} of ${LESSONS.length}.`}
+                    : `Next up: ${nextUnitId === 'py-unit-2' ? 'Unit 2' : 'Unit 1'} · Lesson ${nextLesson.order}.`}
               </PipSpeechBubble>
             </div>
           </div>
@@ -141,7 +146,7 @@ export const HomeScreen: React.FC = () => {
                 {isBrandNew ? 'Recommended first step' : 'Continue learning'}
               </span>
               <span className="text-xs font-bold text-[#745000]/80 tabular-nums">
-                Python Unit 1 · ~{nextLesson.estimatedMinutes} min
+                {nextUnitId === 'py-unit-2' ? 'Python Unit 2' : 'Python Unit 1'} · ~{nextLesson.estimatedMinutes} min
               </span>
             </div>
 
@@ -178,14 +183,29 @@ export const HomeScreen: React.FC = () => {
             </div>
           </section>
 
-          {/* Warm Concept Games Grid (every Unit 1 concept has its own specialized game) */}
+          {/* Warm Concept Games Grid (every Unit 1 & Unit 2 concept has its own specialized game) */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-xl font-semibold text-[#2B2623]">Unit 1 Concept Games</h2>
-                <span className="px-2 py-0.5 rounded-full bg-[#FFF8DC] border border-[#F2D377] text-[11px] font-extrabold text-[#745000] tabular-nums">
-                  8 games
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-display text-xl font-semibold text-[#2B2623]">Concept Games</h2>
+                <div className="inline-flex p-0.5 rounded-[12px] bg-[#F4EDE0] border border-[#EAE1D3] gap-0.5" role="tablist" aria-label="Concept games unit">
+                  {(['py-unit-1', 'py-unit-2'] as const).map((uid) => (
+                    <button
+                      key={uid}
+                      type="button"
+                      role="tab"
+                      aria-selected={gameUnitTab === uid}
+                      onClick={() => setGameUnitTab(uid)}
+                      className={`px-2.5 py-1 rounded-[9px] text-[11px] font-bold transition-colors ${
+                        gameUnitTab === uid
+                          ? 'bg-white text-[#2B2623] border border-[#EAE1D3]'
+                          : 'text-[#766D64] hover:text-[#2B2623] border border-transparent'
+                      }`}
+                    >
+                      {uid === 'py-unit-1' ? 'Unit 1 (8)' : 'Unit 2 (5)'}
+                    </button>
+                  ))}
+                </div>
               </div>
               <button
                 type="button"
@@ -197,7 +217,7 @@ export const HomeScreen: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CONCEPTS.map((concept, idx) => {
+              {unitConcepts.map((concept, idx) => {
                 const state = snapshot.concepts[concept.id]?.state ?? 'not-started';
                 const game = getConceptGame(concept.id);
                 const solved = game
@@ -375,17 +395,17 @@ export const HomeScreen: React.FC = () => {
               <h2 className="font-display text-lg font-semibold text-[#2B2623]">Active project</h2>
             </div>
             <div>
-              <div className="text-sm font-extrabold text-[#2B2623]">{guessingGame.title}</div>
+              <div className="text-sm font-extrabold text-[#2B2623]">{activeProject.title}</div>
               <p className="text-xs font-semibold text-[#766D64] mt-0.5 tabular-nums">
                 {projectUnlocked
-                  ? `${verifiedMilestones} of ${guessingGame.milestones.length} milestones verified`
+                  ? `${verifiedMilestones} of ${activeProject.milestones.length} milestones verified`
                   : 'Unlocks after Lesson 1'}
               </p>
             </div>
             <button
               type="button"
               onClick={() =>
-                setRoute({ view: 'app', tab: 'projects', selectedProjectId: guessingGame.id })
+                setRoute({ view: 'app', tab: 'projects', selectedProjectId: activeProject.id })
               }
               className="cantoon-btn-soft w-full py-2.5 px-4 text-xs min-h-[42px]"
             >

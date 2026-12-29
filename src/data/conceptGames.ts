@@ -3,6 +3,7 @@ import type { ExerciseMode } from '../types/cantoon.ts';
 export type GameTone = 'mint' | 'sky' | 'butter' | 'peach';
 
 export interface ConceptGameMeta {
+  unitId: 'py-unit-1' | 'py-unit-2';
   conceptId: string;
   gameId: string;
   title: string;
@@ -12,11 +13,25 @@ export interface ConceptGameMeta {
   tone: GameTone;
   exerciseMode: ExerciseMode;
   xpBase: number;
-  iconKey: 'boxes' | 'layers' | 'calculator' | 'cable' | 'scale' | 'split' | 'repeat' | 'cog';
+  iconKey:
+    | 'boxes'
+    | 'layers'
+    | 'calculator'
+    | 'cable'
+    | 'scale'
+    | 'split'
+    | 'repeat'
+    | 'cog'
+    | 'train'
+    | 'scan'
+    | 'key'
+    | 'jar'
+    | 'scissors';
 }
 
 export const CONCEPT_GAMES: ConceptGameMeta[] = [
   {
+    unitId: 'py-unit-1',
     conceptId: 'names-values',
     gameId: 'label-shelf',
     title: 'Label Shelf',
@@ -29,6 +44,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'boxes',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'print-types',
     gameId: 'type-sorter',
     title: 'Type Sorter',
@@ -41,6 +57,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'layers',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'expressions',
     gameId: 'recipe-builder',
     title: 'Recipe Builder',
@@ -53,6 +70,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'calculator',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'input-convert',
     gameId: 'bridge-converter',
     title: 'Bridge Converter',
@@ -65,6 +83,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'cable',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'comparisons',
     gameId: 'balance-scale',
     title: 'Balance Scale',
@@ -77,6 +96,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'scale',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'conditions',
     gameId: 'path-switcher',
     title: 'Path Switcher',
@@ -89,6 +109,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'split',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'loops',
     gameId: 'step-machine',
     title: 'Step Machine',
@@ -101,6 +122,7 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     iconKey: 'repeat',
   },
   {
+    unitId: 'py-unit-1',
     conceptId: 'functions',
     gameId: 'black-box-machine',
     title: 'Mystery Machine',
@@ -112,10 +134,80 @@ export const CONCEPT_GAMES: ConceptGameMeta[] = [
     xpBase: 35,
     iconKey: 'cog',
   },
+  // ── Unit 2 Specialized Games ────────────────────────────────────
+  {
+    unitId: 'py-unit-2',
+    conceptId: 'lists',
+    gameId: 'index-train',
+    title: 'Index Train',
+    tagline: 'Tap the exact train car ([0], [1], [-1]) and append new passengers.',
+    mechanicLabel: 'Zero-based cars',
+    estimatedMinutes: 2,
+    tone: 'mint',
+    exerciseMode: 'predict',
+    xpBase: 25,
+    iconKey: 'train',
+  },
+  {
+    unitId: 'py-unit-2',
+    conceptId: 'list-loops',
+    gameId: 'conveyor-loop',
+    title: 'Conveyor Loop',
+    tagline: 'Step Python’s loop scanner item by item and predict each output line.',
+    mechanicLabel: 'Belt stepper',
+    estimatedMinutes: 2,
+    tone: 'sky',
+    exerciseMode: 'arrange',
+    xpBase: 25,
+    iconKey: 'scan',
+  },
+  {
+    unitId: 'py-unit-2',
+    conceptId: 'dictionaries',
+    gameId: 'key-locker',
+    title: 'Key Locker',
+    tagline: 'Unlock the right value using key names and add new key-value pairs.',
+    mechanicLabel: 'Key lookup',
+    estimatedMinutes: 3,
+    tone: 'butter',
+    exerciseMode: 'modify',
+    xpBase: 30,
+    iconKey: 'key',
+  },
+  {
+    unitId: 'py-unit-2',
+    conceptId: 'accumulators',
+    gameId: 'jar-counter',
+    title: 'Jar Counter',
+    tagline: 'Drop matching values into total and count jars as a loop runs.',
+    mechanicLabel: 'Running totals',
+    estimatedMinutes: 3,
+    tone: 'peach',
+    exerciseMode: 'debug',
+    xpBase: 30,
+    iconKey: 'jar',
+  },
+  {
+    unitId: 'py-unit-2',
+    conceptId: 'string-tools',
+    gameId: 'text-trimmer',
+    title: 'Text Trimmer',
+    tagline: 'Strip spaces, lowercase labels, and split CSV lines into clean lists.',
+    mechanicLabel: 'Text slicer',
+    estimatedMinutes: 2,
+    tone: 'mint',
+    exerciseMode: 'write',
+    xpBase: 30,
+    iconKey: 'scissors',
+  },
 ];
 
 export function getConceptGame(conceptId: string): ConceptGameMeta | undefined {
   return CONCEPT_GAMES.find((g) => g.conceptId === conceptId);
+}
+
+export function getConceptGamesByUnit(unitId: 'py-unit-1' | 'py-unit-2'): ConceptGameMeta[] {
+  return CONCEPT_GAMES.filter((g) => g.unitId === unitId);
 }
 
 export function getToneClasses(tone: GameTone): {

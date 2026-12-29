@@ -270,17 +270,15 @@ export const FeedbackPanel: React.FC<{
   if (result.kind === 'logic-mismatch') {
     const exp = result.expected ?? '';
     const act = result.actual ?? '';
-    const caseOnlyDiff = exp.length > 0 && exp !== act && exp.toLowerCase() === act.toLowerCase();
     const spaceOnlyDiff =
       exp.length > 0 &&
-      exp !== act &&
-      !caseOnlyDiff &&
-      exp.replace(/\s+/g, '') === act.replace(/\s+/g, '');
+      exp.toLowerCase() !== act.toLowerCase() &&
+      exp.replace(/\s+/g, '').toLowerCase() === act.replace(/\s+/g, '').toLowerCase();
 
     const firstDiffIdx = (() => {
       const len = Math.max(exp.length, act.length);
       for (let i = 0; i < len; i++) {
-        if (exp[i] !== act[i]) return i;
+        if ((exp[i] ?? '').toLowerCase() !== (act[i] ?? '').toLowerCase()) return i;
       }
       return -1;
     })();
@@ -290,7 +288,7 @@ export const FeedbackPanel: React.FC<{
       return (
         <>
           {act.split('').map((ch, idx) => {
-            const differs = exp[idx] !== ch;
+            const differs = (exp[idx] ?? '').toLowerCase() !== ch.toLowerCase();
             return (
               <span
                 key={idx}
@@ -313,7 +311,7 @@ export const FeedbackPanel: React.FC<{
       return (
         <>
           {exp.split('').map((ch, idx) => {
-            const differs = act[idx] !== ch;
+            const differs = (act[idx] ?? '').toLowerCase() !== ch.toLowerCase();
             return (
               <span
                 key={idx}
@@ -340,23 +338,15 @@ export const FeedbackPanel: React.FC<{
               <h3 className="font-display text-base font-semibold flex items-center gap-1.5">
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {caseOnlyDiff
-                    ? 'So close! Only capitalization differs'
-                    : spaceOnlyDiff
-                      ? 'So close! Only spacing differs'
-                      : 'Almost there — compare the output'}
+                  {spaceOnlyDiff
+                    ? 'So close! Only spacing differs'
+                    : 'Almost there — compare the output'}
                 </span>
               </h3>
               {result.inputLabel && (
                 <p className="mt-0.5 text-xs font-bold">{result.inputLabel}</p>
               )}
             </div>
-
-            {caseOnlyDiff && (
-              <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
-                Your logic and value are spot on! In Python, text inside quotes is case-sensitive — check the highlighted letter below (capital vs lowercase).
-              </div>
-            )}
 
             {spaceOnlyDiff && (
               <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">

@@ -2,17 +2,19 @@ import React from 'react';
 import { Check, Gamepad2, Play } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { CONCEPTS } from '../../data/curriculum.ts';
-import { CONCEPT_GAMES, getToneClasses } from '../../data/conceptGames.ts';
+import { CONCEPT_GAMES, getConceptGamesByUnit, getToneClasses } from '../../data/conceptGames.ts';
 import type { NavTab } from '../../types/cantoon.ts';
 import { GameIcon } from './ConceptGameArena.tsx';
 
 export const GameCardGrid: React.FC<{
   returnTab: NavTab;
+  unitId?: 'py-unit-1' | 'py-unit-2';
   limit?: number;
   compact?: boolean;
-}> = ({ returnTab, limit, compact = false }) => {
+}> = ({ returnTab, unitId, limit, compact = false }) => {
   const { snapshot, setRoute } = useLearner();
-  const list = typeof limit === 'number' ? CONCEPT_GAMES.slice(0, limit) : CONCEPT_GAMES;
+  const base = unitId ? getConceptGamesByUnit(unitId) : CONCEPT_GAMES;
+  const list = typeof limit === 'number' ? base.slice(0, limit) : base;
 
   return (
     <div className={`grid grid-cols-1 ${compact ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'} gap-3.5`}>

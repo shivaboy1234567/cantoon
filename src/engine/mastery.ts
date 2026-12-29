@@ -324,6 +324,9 @@ export function calculateBadges(snapshot: LearnerStateSnapshot): BadgeStatus[] {
       }),
   );
 
+  const unit2Lessons = ['py-u2-l1', 'py-u2-l2', 'py-u2-l3', 'py-u2-l4', 'py-u2-l5'];
+  const unit2Completed = unit2Lessons.every((id) => snapshot.lessons[id]?.completed);
+
   return [
     {
       id: 'first-program',
@@ -338,6 +341,13 @@ export function calculateBadges(snapshot: LearnerStateSnapshot): BadgeStatus[] {
       rule: 'Finish all 6 Python Unit 1 lessons',
       earned: unit1Completed,
       earnedDetail: `${unit1Lessons.filter((id) => snapshot.lessons[id]?.completed).length} / 6 lessons done`,
+    },
+    {
+      id: 'unit-2-complete',
+      title: 'Unit 2 complete',
+      rule: 'Finish all 5 Python Unit 2 lessons',
+      earned: unit2Completed,
+      earnedDetail: `${unit2Lessons.filter((id) => snapshot.lessons[id]?.completed).length} / 5 lessons done`,
     },
     {
       id: 'project-verified',
@@ -366,13 +376,21 @@ export function calculateBadges(snapshot: LearnerStateSnapshot): BadgeStatus[] {
   ];
 }
 
-export function getUnit1MasterySummary(concepts: Record<string, ConceptProgressRecord>) {
-  const total = CONCEPTS.length;
-  const practisingOrHigher = CONCEPTS.filter((c) => {
+export function getUnitMasterySummary(
+  concepts: Record<string, ConceptProgressRecord>,
+  unitId: string,
+) {
+  const unitConcepts = CONCEPTS.filter((c) => c.unitId === unitId);
+  const total = unitConcepts.length;
+  const practisingOrHigher = unitConcepts.filter((c) => {
     const state = concepts[c.id]?.state ?? 'not-started';
     return state === 'practising' || state === 'mastered';
   }).length;
   return { total, practisingOrHigher };
+}
+
+export function getUnit1MasterySummary(concepts: Record<string, ConceptProgressRecord>) {
+  return getUnitMasterySummary(concepts, 'py-unit-1');
 }
 
 export function appendIdempotentXp(

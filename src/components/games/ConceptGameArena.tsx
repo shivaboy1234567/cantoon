@@ -8,15 +8,20 @@ import {
   CheckCircle2,
   Cog,
   GitBranch,
+  KeyRound,
   Layers,
+  Package,
   Repeat,
   RotateCcw,
   Scale,
+  ScanSearch,
+  Scissors,
   Star,
+  TrainFront,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { getConceptById } from '../../data/curriculum.ts';
-import { CONCEPT_GAMES, getConceptGame, getToneClasses, type ConceptGameMeta } from '../../data/conceptGames.ts';
+import { getConceptGame, getConceptGamesByUnit, getToneClasses, type ConceptGameMeta } from '../../data/conceptGames.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { NavTab } from '../../types/cantoon.ts';
 import { PipMascot, PipSpeechBubble } from '../shared/Primitives.tsx';
@@ -28,6 +33,11 @@ import { BalanceScaleGame } from './BalanceScaleGame.tsx';
 import { PathSwitcherGame } from './PathSwitcherGame.tsx';
 import { StepMachineGame } from './StepMachineGame.tsx';
 import { MysteryMachineGame } from './MysteryMachineGame.tsx';
+import { IndexTrainGame } from './IndexTrainGame.tsx';
+import { ConveyorLoopGame } from './ConveyorLoopGame.tsx';
+import { KeyLockerGame } from './KeyLockerGame.tsx';
+import { JarCounterGame } from './JarCounterGame.tsx';
+import { TextTrimmerGame } from './TextTrimmerGame.tsx';
 
 export const GameIcon: React.FC<{ iconKey: ConceptGameMeta['iconKey']; className?: string }> = ({
   iconKey,
@@ -42,6 +52,11 @@ export const GameIcon: React.FC<{ iconKey: ConceptGameMeta['iconKey']; className
     case 'split': return <GitBranch className={className} aria-hidden="true" />;
     case 'repeat': return <Repeat className={className} aria-hidden="true" />;
     case 'cog': return <Cog className={className} aria-hidden="true" />;
+    case 'train': return <TrainFront className={className} aria-hidden="true" />;
+    case 'scan': return <ScanSearch className={className} aria-hidden="true" />;
+    case 'key': return <KeyRound className={className} aria-hidden="true" />;
+    case 'jar': return <Package className={className} aria-hidden="true" />;
+    case 'scissors': return <Scissors className={className} aria-hidden="true" />;
   }
 };
 
@@ -81,8 +96,9 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
   }
 
   const tone = getToneClasses(meta.tone);
-  const gameIdx = CONCEPT_GAMES.findIndex((g) => g.conceptId === conceptId);
-  const nextGame = CONCEPT_GAMES[(gameIdx + 1) % CONCEPT_GAMES.length];
+  const unitGames = getConceptGamesByUnit(meta.unitId);
+  const gameIdx = unitGames.findIndex((g) => g.conceptId === conceptId);
+  const nextGame = unitGames[(gameIdx + 1) % unitGames.length];
   const eventId = `game-${meta.gameId}`;
   const alreadySolvedBefore = snapshot.xpLedger.some((e) => e.eventId === eventId);
 
@@ -124,6 +140,11 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
       case 'conditions': return <PathSwitcherGame key={playNonce} {...props} />;
       case 'loops': return <StepMachineGame key={playNonce} {...props} />;
       case 'functions': return <MysteryMachineGame key={playNonce} {...props} />;
+      case 'lists': return <IndexTrainGame key={playNonce} {...props} />;
+      case 'list-loops': return <ConveyorLoopGame key={playNonce} {...props} />;
+      case 'dictionaries': return <KeyLockerGame key={playNonce} {...props} />;
+      case 'accumulators': return <JarCounterGame key={playNonce} {...props} />;
+      case 'string-tools': return <TextTrimmerGame key={playNonce} {...props} />;
       default: return null;
     }
   };

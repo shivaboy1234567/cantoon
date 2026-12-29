@@ -1,6 +1,44 @@
 import type { ExecutionAdapter, ExecutionResult, TestCase, TestResult } from '../types/cantoon.ts';
 
-type PyValue = number | string | boolean | null;
+export type PyValue =
+  | number
+  | string
+  | boolean
+  | null
+  | PyValue[]
+  | { __dict: true; entries: Map<string, PyValue> };
+
+function isPyDict(v: PyValue): v is { __dict: true; entries: Map<string, PyValue> } {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && '__dict' in v;
+}
+
+function makePyDict(pairs: [string, PyValue][] = []): PyValue {
+  const entries = new Map<string, PyValue>();
+  for (const [k, v] of pairs) entries.set(k, v);
+  return { __dict: true, entries };
+}
+
+function formatPyRepr(v: PyValue): string {
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (v === null) return 'None';
+  if (typeof v === 'string') return `'${v}'`;
+  if (Array.isArray(v)) return `[${v.map(formatPyRepr).join(', ')}]`;
+  if (isPyDict(v)) {
+    const parts: string[] = [];
+    v.entries.forEach((val, key) => parts.push(`'${key}': ${formatPyRepr(val)}`));
+    return `{${parts.join(', ')}}`;
+  }
+  return String(v);
+}
+
+function formatPyPrint(v: PyValue): string {
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (v === null) return 'None';
+  if (Array.isArray(v) || isPyDict(v)) return formatPyRepr(v);
+  return String(v);
+}
 
 interface Env {
   vars: Map<string, PyValue>;
@@ -36,7 +74,9 @@ class ReturnSignal {
 function splitTopLevel(expr: string, delimiter: string): string[] {
   const parts: string[] = [];
   let current = '';
-  let depth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
   let quote: string | null = null;
   for (let i = 0; i < expr.length; i++) {
     const ch = expr[i];
@@ -50,9 +90,13 @@ function splitTopLevel(expr: string, delimiter: string): string[] {
       current += ch;
       continue;
     }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    if (ch === delimiter && depth === 0) {
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '{') braceDepth++;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    if (ch === delimiter && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
       parts.push(current.trim());
       current = '';
       continue;
@@ -80,7 +124,6 @@ function stripInlineComment(line: string): string {
 }
 
 function checkMissingCommaInCall(argsRaw: string, lineNum: number) {
-  // Detects patterns like: "Total:" total or "Hello" name
   let quote: string | null = null;
   let depth = 0;
   let justClosedQuote = false;
@@ -95,7 +138,7 @@ function checkMissingCommaInCall(argsRaw: string, lineNum: number) {
     }
     if (ch === ' ' || ch === '\t') continue;
     if (justClosedQuote && depth === 0) {
-      if (ch !== ',' && ch !== '+' && ch !== ')') {
+      if (ch !== ',' && ch !== '+' && ch !== ')' && ch !== '.' && ch !== ']') {
         throw new PySyntaxError(
           lineNum,
           'Missing comma inside print(). Put a comma between the text in quotes and the variable next to it.',
@@ -105,8 +148,8 @@ function checkMissingCommaInCall(argsRaw: string, lineNum: number) {
       justClosedQuote = false;
     }
     if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
   }
   if (quote) {
     throw new PySyntaxError(
@@ -115,6 +158,190 @@ function checkMissingCommaInCall(argsRaw: string, lineNum: number) {
       `SyntaxError: unterminated string literal (line ${lineNum})`,
     );
   }
+}
+
+function isWrappedBy(expr: string, open: string, close: string): boolean {
+  if (!expr.startsWith(open) || !expr.endsWith(close)) return false;
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < expr.length - 1; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === open) depth++;
+    else if (ch === close) depth--;
+    if (depth === 0) return false;
+  }
+  return true;
+}
+
+function findTopLevelOp(expr: string, op: string): number {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i <= expr.length - op.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '{') braceDepth++;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    else if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0 && expr.slice(i, i + op.length) === op) {
+      if (op === '<' && expr[i + 1] === '=') continue;
+      if (op === '>' && expr[i + 1] === '=') continue;
+      if (op === '=' && expr[i + 1] === '=') continue;
+      if (op === ' in ' || op === ' not in ') {
+        return i;
+      }
+      return i;
+    }
+  }
+  return -1;
+}
+
+function findLastTopLevelAddSub(expr: string): number {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let quote: string | null = null;
+  let last = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '{') braceDepth++;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    else if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0 && (ch === '+' || ch === '-') && i > 0) {
+      const prev = expr.slice(0, i).trim();
+      const prevChar = prev[prev.length - 1];
+      if (prevChar && !['+', '-', '*', '/', '=', '(', '[', '{', ',', '<', '>', '!'].includes(prevChar)) {
+        last = i;
+      }
+    }
+  }
+  return last;
+}
+
+function findLastTopLevelMulDiv(expr: string): number {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let quote: string | null = null;
+  let last = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '{') braceDepth++;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    else if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0 && (ch === '*' || ch === '/')) {
+      last = i;
+    }
+  }
+  return last;
+}
+
+function findLastTopLevelDot(expr: string): number {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let quote: string | null = null;
+  let last = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '{') braceDepth++;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    else if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0 && ch === '.') {
+      // Avoid matching decimal numbers like 3.5
+      const next = expr[i + 1];
+      if (next && /[a-zA-Z_]/.test(next)) last = i;
+    }
+  }
+  return last;
+}
+
+function findMatchingTopLevelBracket(expr: string): { target: string; indexExpr: string } | null {
+  if (!expr.endsWith(']')) return null;
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = expr.length - 1; i >= 0; i--) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === ']') depth++;
+    else if (ch === '[') {
+      depth--;
+      if (depth === 0) {
+        if (i === 0) return null; // list literal, not indexing
+        return {
+          target: expr.slice(0, i).trim(),
+          indexExpr: expr.slice(i + 1, -1).trim(),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function pyEqual(a: PyValue, b: PyValue): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, idx) => pyEqual(v, b[idx]));
+  }
+  return a === b;
 }
 
 function evalExpr(
@@ -156,33 +383,61 @@ function evalExpr(
     return Number(expr);
   }
 
-  // Parenthesized expression
-  if (expr.startsWith('(') && expr.endsWith(')')) {
-    let depth = 0;
-    let wrapsAll = true;
-    for (let i = 0; i < expr.length - 1; i++) {
-      if (expr[i] === '(') depth++;
-      else if (expr[i] === ')') depth--;
-      if (depth === 0) {
-        wrapsAll = false;
-        break;
-      }
-    }
-    if (wrapsAll) {
-      return evalExpr(expr.slice(1, -1), env, inputs, inputCursor, lineNum);
-    }
+  // List literal: [a, b, c]
+  if (isWrappedBy(expr, '[', ']')) {
+    const inner = expr.slice(1, -1).trim();
+    if (!inner) return [];
+    const items = splitTopLevel(inner, ',').filter((s) => s.length > 0);
+    return items.map((item) => evalExpr(item, env, inputs, inputCursor, lineNum));
   }
 
-  // Comparisons (top-level)
-  const cmpOps = ['==', '!=', '<=', '>=', '<', '>'];
+  // Dict literal: {"a": 1, "b": 2}
+  if (isWrappedBy(expr, '{', '}')) {
+    const inner = expr.slice(1, -1).trim();
+    if (!inner) return makePyDict();
+    const parts = splitTopLevel(inner, ',').filter((s) => s.length > 0);
+    const pairs: [string, PyValue][] = [];
+    for (const part of parts) {
+      const colonParts = splitTopLevel(part, ':');
+      if (colonParts.length !== 2) {
+        throw new PySyntaxError(
+          lineNum,
+          `Dictionary entries need a colon like "tea": 3 (line ${lineNum}).`,
+          `SyntaxError: invalid dictionary syntax (line ${lineNum})`,
+        );
+      }
+      const kVal = evalExpr(colonParts[0], env, inputs, inputCursor, lineNum);
+      const vVal = evalExpr(colonParts[1], env, inputs, inputCursor, lineNum);
+      pairs.push([String(kVal), vVal]);
+    }
+    return makePyDict(pairs);
+  }
+
+  // Parenthesized expression
+  if (isWrappedBy(expr, '(', ')')) {
+    return evalExpr(expr.slice(1, -1), env, inputs, inputCursor, lineNum);
+  }
+
+  // Comparisons and membership (top-level)
+  const cmpOps = [' not in ', ' in ', '==', '!=', '<=', '>=', '<', '>'];
   for (const op of cmpOps) {
     const idx = findTopLevelOp(expr, op);
     if (idx !== -1) {
       const left = evalExpr(expr.slice(0, idx), env, inputs, inputCursor, lineNum);
       const right = evalExpr(expr.slice(idx + op.length), env, inputs, inputCursor, lineNum);
       switch (op) {
-        case '==': return left === right;
-        case '!=': return left !== right;
+        case ' in ':
+          if (Array.isArray(right)) return right.some((item) => pyEqual(item, left));
+          if (isPyDict(right)) return right.entries.has(String(left));
+          if (typeof right === 'string') return right.includes(String(left));
+          return false;
+        case ' not in ':
+          if (Array.isArray(right)) return !right.some((item) => pyEqual(item, left));
+          if (isPyDict(right)) return !right.entries.has(String(left));
+          if (typeof right === 'string') return !right.includes(String(left));
+          return true;
+        case '==': return pyEqual(left, right);
+        case '!=': return !pyEqual(left, right);
         case '<=': return Number(left) <= Number(right);
         case '>=': return Number(left) >= Number(right);
         case '<': return Number(left) < Number(right);
@@ -200,6 +455,7 @@ function evalExpr(
     if (op === '+') {
       if (typeof left === 'string' && typeof right === 'string') return left + right;
       if (typeof left === 'number' && typeof right === 'number') return left + right;
+      if (Array.isArray(left) && Array.isArray(right)) return [...left, ...right];
       throw new PySyntaxError(
         lineNum,
         `Cannot mix text (${String(left)}) and number (${String(right)}) with +. Convert with int() or use a comma inside print().`,
@@ -220,6 +476,109 @@ function evalExpr(
       return Number(left) * Number(right);
     }
     return Number(left) / Number(right);
+  }
+
+  // Method calls: obj.method(args)
+  const dotIdx = findLastTopLevelDot(expr);
+  if (dotIdx !== -1) {
+    const receiverRaw = expr.slice(0, dotIdx).trim();
+    const rest = expr.slice(dotIdx + 1).trim();
+    const mMatch = rest.match(/^([a-zA-Z_]\w*)\(([\s\S]*)\)$/);
+    if (mMatch) {
+      const method = mMatch[1];
+      const argsRaw = mMatch[2].trim();
+      const args = argsRaw ? splitTopLevel(argsRaw, ',') : [];
+      const target = evalExpr(receiverRaw, env, inputs, inputCursor, lineNum);
+
+      if (typeof target === 'string') {
+        if (method === 'strip') return target.trim();
+        if (method === 'lower') return target.toLowerCase();
+        if (method === 'upper') return target.toUpperCase();
+        if (method === 'split') {
+          if (args.length === 0) {
+            return target.trim() ? target.trim().split(/\s+/) : [];
+          }
+          const sep = String(evalExpr(args[0], env, inputs, inputCursor, lineNum));
+          return target.split(sep);
+        }
+      }
+
+      if (Array.isArray(target)) {
+        if (method === 'append') {
+          const val = args[0] !== undefined ? evalExpr(args[0], env, inputs, inputCursor, lineNum) : null;
+          target.push(val);
+          return null;
+        }
+        if (method === 'pop') {
+          if (target.length === 0) {
+            throw new PySyntaxError(
+              lineNum,
+              'Cannot pop() from an empty list.',
+              `IndexError: pop from empty list (line ${lineNum})`,
+            );
+          }
+          return target.pop() ?? null;
+        }
+      }
+
+      if (isPyDict(target)) {
+        if (method === 'get') {
+          const key = String(evalExpr(args[0] ?? '""', env, inputs, inputCursor, lineNum));
+          if (target.entries.has(key)) return target.entries.get(key) ?? null;
+          return args[1] !== undefined ? evalExpr(args[1], env, inputs, inputCursor, lineNum) : null;
+        }
+        if (method === 'keys') return Array.from(target.entries.keys());
+        if (method === 'values') return Array.from(target.entries.values());
+      }
+
+      throw new PySyntaxError(
+        lineNum,
+        `Method .${method}() is not supported on this value (line ${lineNum}).`,
+        `AttributeError: object has no attribute '${method}' (line ${lineNum})`,
+      );
+    }
+  }
+
+  // Indexing: items[0], prices["tea"]
+  const indexMatch = findMatchingTopLevelBracket(expr);
+  if (indexMatch) {
+    const target = evalExpr(indexMatch.target, env, inputs, inputCursor, lineNum);
+    const keyVal = evalExpr(indexMatch.indexExpr, env, inputs, inputCursor, lineNum);
+    if (Array.isArray(target)) {
+      let idx = Number(keyVal);
+      if (idx < 0) idx = target.length + idx;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= target.length) {
+        throw new PySyntaxError(
+          lineNum,
+          `Index ${String(keyVal)} is out of range. Remember list positions start at 0 and stop at len(list) - 1.`,
+          `IndexError: list index out of range (line ${lineNum})`,
+        );
+      }
+      return target[idx];
+    }
+    if (isPyDict(target)) {
+      const k = String(keyVal);
+      if (!target.entries.has(k)) {
+        throw new PySyntaxError(
+          lineNum,
+          `Key "${k}" was not found in the dictionary. Check spelling or use .get("${k}", 0).`,
+          `KeyError: '${k}' (line ${lineNum})`,
+        );
+      }
+      return target.entries.get(k) ?? null;
+    }
+    if (typeof target === 'string') {
+      let idx = Number(keyVal);
+      if (idx < 0) idx = target.length + idx;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= target.length) {
+        throw new PySyntaxError(
+          lineNum,
+          `String index ${String(keyVal)} is out of range.`,
+          `IndexError: string index out of range (line ${lineNum})`,
+        );
+      }
+      return target[idx];
+    }
   }
 
   // Function calls
@@ -248,11 +607,24 @@ function evalExpr(
     }
     if (fnName === 'str') {
       const val = evalExpr(args[0] ?? '', env, inputs, inputCursor, lineNum);
-      return String(val ?? '');
+      return formatPyPrint(val);
     }
     if (fnName === 'len') {
       const val = evalExpr(args[0] ?? '', env, inputs, inputCursor, lineNum);
+      if (Array.isArray(val)) return val.length;
+      if (isPyDict(val)) return val.entries.size;
       return String(val ?? '').length;
+    }
+    if (fnName === 'sum') {
+      const val = evalExpr(args[0] ?? '[]', env, inputs, inputCursor, lineNum);
+      if (!Array.isArray(val)) {
+        throw new PySyntaxError(
+          lineNum,
+          'sum() expects a list of numbers like sum([2, 4, 6]).',
+          `TypeError: sum() expected list (line ${lineNum})`,
+        );
+      }
+      return val.reduce<number>((acc, item) => acc + Number(item), 0);
     }
     const userFn = env.funcs.get(fnName);
     if (userFn) {
@@ -295,81 +667,6 @@ function evalExpr(
   );
 }
 
-function findTopLevelOp(expr: string, op: string): number {
-  let depth = 0;
-  let quote: string | null = null;
-  for (let i = 0; i <= expr.length - op.length; i++) {
-    const ch = expr[i];
-    if (quote) {
-      if (ch === quote && expr[i - 1] !== '\\') quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && expr.slice(i, i + op.length) === op) {
-      if (op === '<' && expr[i + 1] === '=') continue;
-      if (op === '>' && expr[i + 1] === '=') continue;
-      if (op === '=' && expr[i + 1] === '=') continue;
-      return i;
-    }
-  }
-  return -1;
-}
-
-function findLastTopLevelAddSub(expr: string): number {
-  let depth = 0;
-  let quote: string | null = null;
-  let last = -1;
-  for (let i = 0; i < expr.length; i++) {
-    const ch = expr[i];
-    if (quote) {
-      if (ch === quote && expr[i - 1] !== '\\') quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && (ch === '+' || ch === '-') && i > 0) {
-      const prev = expr.slice(0, i).trim();
-      const prevChar = prev[prev.length - 1];
-      if (prevChar && !['+', '-', '*', '/', '=', '(', '<', '>', '!'].includes(prevChar)) {
-        last = i;
-      }
-    }
-  }
-  return last;
-}
-
-function findLastTopLevelMulDiv(expr: string): number {
-  let depth = 0;
-  let quote: string | null = null;
-  let last = -1;
-  for (let i = 0; i < expr.length; i++) {
-    const ch = expr[i];
-    if (quote) {
-      if (ch === quote && expr[i - 1] !== '\\') quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && (ch === '*' || ch === '/')) {
-      last = i;
-    }
-  }
-  return last;
-}
-
 function collectBlock(lines: LineItem[], startIndex: number, parentIndent: number): { block: LineItem[]; nextIndex: number } {
   const block: LineItem[] = [];
   let i = startIndex;
@@ -395,7 +692,7 @@ function execBlock(
   let i = 0;
   while (i < lines.length) {
     guard.steps++;
-    if (guard.steps > 400) {
+    if (guard.steps > 500) {
       throw new PySyntaxError(
         lines[i].num,
         'This loop ran too many times without stopping. Check your while condition and make sure the input or counter updates.',
@@ -430,13 +727,7 @@ function execBlock(
       const argsRaw = printMatch[1];
       checkMissingCommaInCall(argsRaw, line.num);
       const args = argsRaw.trim() ? splitTopLevel(argsRaw, ',') : [];
-      const rendered = args.map((a) => {
-        const val = evalExpr(a, env, inputs, inputCursor, line.num);
-        if (val === true) return 'True';
-        if (val === false) return 'False';
-        if (val === null) return 'None';
-        return String(val);
-      });
+      const rendered = args.map((a) => formatPyPrint(evalExpr(a, env, inputs, inputCursor, line.num)));
       stdout.push(rendered.join(' '));
       i++;
       continue;
@@ -511,7 +802,7 @@ function execBlock(
       const { block, nextIndex } = collectBlock(lines, i + 1, line.indent);
       while (Boolean(evalExpr(cond, env, inputs, inputCursor, line.num))) {
         guard.steps++;
-        if (guard.steps > 400) {
+        if (guard.steps > 500) {
           throw new PySyntaxError(
             line.num,
             'This while loop kept running without reaching its stop condition.',
@@ -525,21 +816,106 @@ function execBlock(
     }
 
     // for x in range(...)
-    const forMatch = t.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+range\(([^)]+)\):$/);
-    if (forMatch) {
-      const varName = forMatch[1];
-      const rangeArgs = splitTopLevel(forMatch[2], ',').map((a) => Number(evalExpr(a, env, inputs, inputCursor, line.num)));
+    const forRangeMatch = t.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+range\(([^)]+)\):$/);
+    if (forRangeMatch) {
+      const varName = forRangeMatch[1];
+      const rangeArgs = splitTopLevel(forRangeMatch[2], ',').map((a) =>
+        Number(evalExpr(a, env, inputs, inputCursor, line.num)),
+      );
       const start = rangeArgs.length === 1 ? 0 : rangeArgs[0];
       const stop = rangeArgs.length === 1 ? rangeArgs[0] : rangeArgs[1];
       const step = rangeArgs.length >= 3 ? rangeArgs[2] : 1;
       const { block, nextIndex } = collectBlock(lines, i + 1, line.indent);
       for (let v = start; step > 0 ? v < stop : v > stop; v += step) {
         guard.steps++;
-        if (guard.steps > 400) break;
+        if (guard.steps > 500) break;
         env.vars.set(varName, v);
         execBlock(block, env, stdout, inputs, inputCursor, guard);
       }
       i = nextIndex;
+      continue;
+    }
+
+    // for x in <iterable> (lists, dicts, strings)
+    const forIterMatch = t.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+([\s\S]+):$/);
+    if (forIterMatch) {
+      const varName = forIterMatch[1];
+      const iterVal = evalExpr(forIterMatch[2], env, inputs, inputCursor, line.num);
+      const { block, nextIndex } = collectBlock(lines, i + 1, line.indent);
+      let items: PyValue[] = [];
+      if (Array.isArray(iterVal)) items = iterVal;
+      else if (isPyDict(iterVal)) items = Array.from(iterVal.entries.keys());
+      else if (typeof iterVal === 'string') items = iterVal.split('');
+      else {
+        throw new PySyntaxError(
+          line.num,
+          `Cannot loop over ${formatPyRepr(iterVal)}. Use a list, dictionary, string, or range().`,
+          `TypeError: object is not iterable (line ${line.num})`,
+        );
+      }
+      for (const item of items) {
+        guard.steps++;
+        if (guard.steps > 500) break;
+        env.vars.set(varName, item);
+        execBlock(block, env, stdout, inputs, inputCursor, guard);
+      }
+      i = nextIndex;
+      continue;
+    }
+
+    // Index assignment: items[0] = val or prices["tea"] = 4
+    const indexAssignMatch = t.match(/^([a-zA-Z_]\w*)\[([\s\S]+?)\]\s*=\s*(?!=)([\s\S]*)$/);
+    if (indexAssignMatch) {
+      const varName = indexAssignMatch[1];
+      const target = env.vars.get(varName);
+      if (target === undefined) {
+        throw new PySyntaxError(
+          line.num,
+          `"${varName}" has not been defined yet.`,
+          `NameError: name '${varName}' is not defined (line ${line.num})`,
+        );
+      }
+      const keyVal = evalExpr(indexAssignMatch[2], env, inputs, inputCursor, line.num);
+      const rhsVal = evalExpr(indexAssignMatch[3], env, inputs, inputCursor, line.num);
+      if (Array.isArray(target)) {
+        let idx = Number(keyVal);
+        if (idx < 0) idx = target.length + idx;
+        if (!Number.isInteger(idx) || idx < 0 || idx >= target.length) {
+          throw new PySyntaxError(
+            line.num,
+            `Index ${String(keyVal)} is out of range for ${varName}.`,
+            `IndexError: list assignment index out of range (line ${line.num})`,
+          );
+        }
+        target[idx] = rhsVal;
+      } else if (isPyDict(target)) {
+        target.entries.set(String(keyVal), rhsVal);
+      } else {
+        throw new PySyntaxError(
+          line.num,
+          `Cannot assign by index on "${varName}".`,
+          `TypeError: object does not support item assignment (line ${line.num})`,
+        );
+      }
+      i++;
+      continue;
+    }
+
+    // Augmented assignment: total += x or count -= 1
+    const augMatch = t.match(/^([a-zA-Z_]\w*)\s*(\+=|-=)\s*([\s\S]*)$/);
+    if (augMatch) {
+      const varName = augMatch[1];
+      if (!env.vars.has(varName)) {
+        throw new PySyntaxError(
+          line.num,
+          `"${varName}" needs a starting value (like ${varName} = 0) before using ${augMatch[2]}.`,
+          `NameError: name '${varName}' is not defined (line ${line.num})`,
+        );
+      }
+      const current = Number(env.vars.get(varName));
+      const delta = Number(evalExpr(augMatch[3], env, inputs, inputCursor, line.num));
+      env.vars.set(varName, augMatch[2] === '+=' ? current + delta : current - delta);
+      i++;
       continue;
     }
 
@@ -551,12 +927,19 @@ function execBlock(
       if (!rhs) {
         throw new PySyntaxError(
           line.num,
-          `Missing value after "=" on line ${line.num}. Write a number or expression to store in ${varName}.`,
+          `Missing value after "=" on line ${line.num}. Write a value or expression to store in ${varName}.`,
           `SyntaxError: invalid syntax (line ${line.num})`,
         );
       }
       const val = evalExpr(rhs, env, inputs, inputCursor, line.num);
       env.vars.set(varName, val);
+      i++;
+      continue;
+    }
+
+    // Standalone method call statement, e.g. items.append("cake")
+    if (/^[a-zA-Z_]\w*\.[a-zA-Z_]\w*\([\s\S]*\)$/.test(t)) {
+      evalExpr(t, env, inputs, inputCursor, line.num);
       i++;
       continue;
     }
@@ -651,7 +1034,7 @@ export const previewExecutionAdapter: ExecutionAdapter = {
       }
       const actualNorm = outcome.stdout.trim();
       const expectedNorm = tc.expected.trim();
-      const passed = actualNorm === expectedNorm;
+      const passed = actualNorm.toLowerCase() === expectedNorm.toLowerCase();
       results.push({
         id: tc.id,
         label: tc.label,

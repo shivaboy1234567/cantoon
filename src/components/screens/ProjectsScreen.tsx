@@ -266,7 +266,12 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
             : anyExplored && verifiedCount === 0
               ? 'unverified-exploration'
               : 'in-progress';
-          const capTone = pIdx === 0 ? 'bg-[#ECF6FF] text-[#165482]' : 'bg-[#FFF1E8] text-[#9E3F1A]';
+          const capTone =
+            pIdx % 3 === 0
+              ? 'bg-[#ECF6FF] text-[#165482]'
+              : pIdx % 3 === 1
+                ? 'bg-[#FFF1E8] text-[#9E3F1A]'
+                : 'bg-[#EAF9F1] text-[#176642]';
 
           return (
             <article key={proj.id} className="cantoon-card overflow-hidden flex flex-col justify-between">
@@ -302,17 +307,29 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
         })}
       </div>
 
-      {/* Specialized Mini-Game for Every Unit 1 Concept */}
+      {/* Specialized Mini-Games for Unit 1 & Unit 2 */}
       <section className="space-y-3 pt-4 border-t-[1.5px] border-dashed border-[#DDD0BD]">
         <div>
           <h2 className="font-display text-2xl font-semibold text-[#2B2623]">
             Unit 1 Concept Mini-Games
           </h2>
           <p className="text-sm font-semibold text-[#766D64]">
-            Play a specialized interactive game designed specifically for each concept — from labeled memory boxes to mystery functions.
+            Play a specialized interactive game for every Unit 1 concept — from labeled memory boxes to mystery functions.
           </p>
         </div>
-        <GameCardGrid returnTab="projects" />
+        <GameCardGrid unitId="py-unit-1" returnTab="projects" />
+      </section>
+
+      <section className="space-y-3 pt-4 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+        <div>
+          <h2 className="font-display text-2xl font-semibold text-[#2B2623]">
+            Unit 2 Concept Mini-Games
+          </h2>
+          <p className="text-sm font-semibold text-[#766D64]">
+            Master lists, loops, dictionaries, running totals, and text tools with 5 hands-on games.
+          </p>
+        </div>
+        <GameCardGrid unitId="py-unit-2" returnTab="projects" />
       </section>
     </div>
   );

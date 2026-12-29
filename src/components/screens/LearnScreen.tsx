@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { LESSONS, TRACKS, UNITS } from '../../data/curriculum.ts';
-import { getUnit1MasterySummary } from '../../engine/mastery.ts';
+import { getUnitMasterySummary } from '../../engine/mastery.ts';
 import { PipMascot, TrackIcon } from '../shared/Primitives.tsx';
 import { GameCardGrid } from '../games/GameCardGrid.tsx';
 import type { GoalId } from '../../types/cantoon.ts';
@@ -39,7 +39,6 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
 
-  const unit1Summary = getUnit1MasterySummary(snapshot.concepts);
   const unit1Skipped = Boolean(snapshot.unitSkips['py-unit-1']?.passed);
 
   const filteredTracks =
@@ -100,6 +99,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
         <div className="space-y-10">
           {UNITS.map((unit, uIdx) => {
             const isUnit1 = unit.id === 'py-unit-1';
+            const unitSummary = getUnitMasterySummary(snapshot.concepts, unit.id);
             const unitLessons = LESSONS.filter((l) => l.unitId === unit.id);
             const firstUndone = unitLessons.find((l) => !snapshot.lessons[l.id]?.completed);
 
@@ -116,8 +116,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="text-xs font-bold opacity-90 tabular-nums">
-                      Unit {uIdx + 1} · {unit.estimatedMinutesRange}
-                      {isUnit1 && ` · ${unit1Summary.practisingOrHigher}/${unit1Summary.total} concepts Practising+`}
+                      Unit {uIdx + 1} · {unit.estimatedMinutesRange} · {unitSummary.practisingOrHigher}/{unitSummary.total} concepts Practising+
                     </div>
                     <h2 className="font-display text-2xl font-semibold text-[#2B2623]">{unit.title}</h2>
                     <p className="text-sm font-semibold text-[#5C554E] max-w-[48ch]">
@@ -149,7 +148,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                     {/* Small expressive Pip companion on desktop */}
                     <div className="hidden md:flex flex-col items-center absolute right-4 lg:right-10 top-[26%] pointer-events-none select-none">
                       <PipMascot
-                        mood={unit1Summary.practisingOrHigher > 0 ? 'celebrate' : 'wave'}
+                        mood={unitSummary.practisingOrHigher > 0 ? 'celebrate' : 'wave'}
                         size={96}
                         ring
                         decorative
@@ -296,21 +295,23 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                   </div>
                 )}
 
-                {isUnit1 && (
-                  <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h3 className="font-display text-xl font-semibold text-[#2B2623]">
-                          Unit 1 Concept Mini-Games
-                        </h3>
-                        <p className="text-xs font-semibold text-[#766D64]">
-                          A dedicated interactive game for every single concept in Unit 1.
-                        </p>
-                      </div>
+                <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-xl font-semibold text-[#2B2623]">
+                        Unit {uIdx + 1} Concept Mini-Games
+                      </h3>
+                      <p className="text-xs font-semibold text-[#766D64]">
+                        A dedicated interactive game for every single concept in Unit {uIdx + 1}.
+                      </p>
                     </div>
-                    <GameCardGrid returnTab="learn" compact />
                   </div>
-                )}
+                  <GameCardGrid
+                    unitId={unit.id === 'py-unit-2' ? 'py-unit-2' : 'py-unit-1'}
+                    returnTab="learn"
+                    compact
+                  />
+                </div>
               </section>
             );
           })}

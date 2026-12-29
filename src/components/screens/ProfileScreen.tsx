@@ -164,43 +164,53 @@ export const ProfileScreen: React.FC = () => {
       )}
 
       {/* Concept Skill Map */}
-      <section className="space-y-3">
+      <section className="space-y-5">
         <div>
-          <h2 className="font-display text-xl font-semibold text-[#2B2623]">Concept skill map · Python Unit 1</h2>
+          <h2 className="font-display text-xl font-semibold text-[#2B2623]">Concept skill map</h2>
           <p className="text-xs font-semibold text-[#766D64]">
             Tap any concept to inspect its evidence history and jump to targeted practice.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {CONCEPTS.map((c) => {
-            const state = snapshot.concepts[c.id]?.state ?? 'not-started';
-            const tileClass =
-              state === 'mastered'
-                ? 'bg-[#EAF9F1] border-[#8CD9B2] border-b-[#69C598] text-[#176642]'
-                : state === 'practising'
-                  ? 'bg-[#ECF6FF] border-[#9ED0F7] border-b-[#78BCEF] text-[#165482]'
-                  : state === 'getting-comfortable'
-                    ? 'bg-[#FFF8DC] border-[#F2D377] border-b-[#DFBA4D] text-[#745000]'
-                    : 'bg-white border-[#EAE1D3] border-b-[#DDD0BD] text-[#766D64]';
+        {(['py-unit-1', 'py-unit-2'] as const).map((unitId) => {
+          const unitConcepts = CONCEPTS.filter((c) => c.unitId === unitId);
+          return (
+            <div key={unitId} className="space-y-2.5">
+              <div className="text-xs font-extrabold text-[#766D64] uppercase tracking-wide">
+                {unitId === 'py-unit-1' ? 'Python Unit 1 · Foundations' : 'Python Unit 2 · Lists, dicts & summaries'}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {unitConcepts.map((c) => {
+                  const state = snapshot.concepts[c.id]?.state ?? 'not-started';
+                  const tileClass =
+                    state === 'mastered'
+                      ? 'bg-[#EAF9F1] border-[#8CD9B2] border-b-[#69C598] text-[#176642]'
+                      : state === 'practising'
+                        ? 'bg-[#ECF6FF] border-[#9ED0F7] border-b-[#78BCEF] text-[#165482]'
+                        : state === 'getting-comfortable'
+                          ? 'bg-[#FFF8DC] border-[#F2D377] border-b-[#DFBA4D] text-[#745000]'
+                          : 'bg-white border-[#EAE1D3] border-b-[#DDD0BD] text-[#766D64]';
 
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() =>
-                  setSelectedConceptId((cur) => (cur === c.id ? null : c.id))
-                }
-                className={`p-3.5 rounded-[18px] border-[1.5px] border-b-[3px] text-left space-y-2 transition-all active:translate-y-[1px] min-h-[90px] flex flex-col justify-between ${tileClass} ${
-                  selectedConceptId === c.id ? 'ring-4 ring-[#ECF6FF]' : ''
-                }`}
-              >
-                <span className="font-display text-sm font-semibold leading-snug">{c.shortTitle}</span>
-                <MasteryIndicator state={state} compact />
-              </button>
-            );
-          })}
-        </div>
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedConceptId((cur) => (cur === c.id ? null : c.id))
+                      }
+                      className={`p-3.5 rounded-[18px] border-[1.5px] border-b-[3px] text-left space-y-2 transition-all active:translate-y-[1px] min-h-[90px] flex flex-col justify-between ${tileClass} ${
+                        selectedConceptId === c.id ? 'ring-4 ring-[#ECF6FF]' : ''
+                      }`}
+                    >
+                      <span className="font-display text-sm font-semibold leading-snug">{c.shortTitle}</span>
+                      <MasteryIndicator state={state} compact />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
 
         {selectedConcept && (
           <div className="cantoon-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-cantoon-pop">
