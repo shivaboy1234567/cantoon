@@ -13,6 +13,8 @@ import { PracticeSessionView } from './components/screens/PracticeSessionView.ts
 import { ProjectsScreen } from './components/screens/ProjectsScreen.tsx';
 import { ProfileScreen } from './components/screens/ProfileScreen.tsx';
 import { LessonWorkspace } from './components/screens/LessonWorkspace.tsx';
+import { ConceptGameArena } from './components/games/ConceptGameArena.tsx';
+import { AuthScreen } from './components/screens/AuthScreen.tsx';
 
 const CantoonRouter: React.FC = () => {
   const { route, setRoute } = useLearner();
@@ -21,8 +23,16 @@ const CantoonRouter: React.FC = () => {
     return <OnboardingScreen />;
   }
 
+  if (route.view === 'auth') {
+    return <AuthScreen returnTab={route.returnTab} initialMode={route.initialMode} />;
+  }
+
   if (route.view === 'lesson') {
     return <LessonWorkspace lessonId={route.lessonId} returnTab={route.returnTab} />;
+  }
+
+  if (route.view === 'concept-game') {
+    return <ConceptGameArena conceptId={route.conceptId} returnTab={route.returnTab} />;
   }
 
   if (route.view === 'practice-session') {

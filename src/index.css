@@ -1,84 +1,66 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-sans: "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-canvas: #F8FAFC;
+  /* Warm Cantoon Universe Palette */
+  --color-cream: #FCF7EE;
+  --color-cream-deep: #F4EDE0;
   --color-surface: #FFFFFF;
-  --color-subtle: #F3F6FA;
-  --color-ink: #172033;
-  --color-ink-secondary: #475467;
-  --color-ink-muted: #667085;
-  --color-border-quiet: #E6EAF0;
-  --color-border-control: #8491A6;
+  --color-surface-soft: #FBF8F3;
+  --color-ink: #2B2623;
+  --color-ink-secondary: #5C554E;
+  --color-ink-muted: #766D64;
+  --color-line: #EAE1D3;
+  --color-line-deep: #DDD0BD;
 
+  /* Core Brand Action (Accessible deep cobalt-indigo) */
   --color-brand: #2558E5;
   --color-brand-hover: #1D49C4;
-  --color-brand-pressed: #173BA3;
+  --color-brand-lip: #163A9E;
   --color-brand-soft: #EAF0FF;
 
-  --color-mint: #BDEFD9;
-  --color-mint-soft: #E8F9F1;
-  --color-mint-text: #146C4B;
-  --color-mint-deep: #115E42;
+  /* Butter Yellow */
+  --color-butter: #FFE89E;
+  --color-butter-soft: #FFF8DC;
+  --color-butter-border: #F2D377;
+  --color-butter-text: #745000;
 
-  --color-lemon: #FFE16B;
-  --color-lemon-soft: #FFF8D6;
-  --color-lemon-text: #7A5900;
-  --color-lemon-deep: #5C4400;
+  /* Sky Blue */
+  --color-sky: #CBE8FF;
+  --color-sky-soft: #ECF6FF;
+  --color-sky-border: #9ED0F7;
+  --color-sky-text: #165482;
 
-  --color-coral: #FF8A70;
-  --color-coral-soft: #FFF1EE;
-  --color-coral-text: #B53D24;
-  --color-coral-deep: #A6361F;
+  /* Mint */
+  --color-mint: #C6F0DA;
+  --color-mint-soft: #EAF9F1;
+  --color-mint-border: #8CD9B2;
+  --color-mint-text: #176642;
 
-  --color-danger-soft: #FEF3F2;
-  --color-danger-text: #B42318;
+  /* Peach */
+  --color-peach: #FFDCC9;
+  --color-peach-soft: #FFF1E8;
+  --color-peach-border: #F2B696;
+  --color-peach-text: #9E3F1A;
 
-  --color-console: #101828;
-  --color-console-text: #E6EAF0;
+  /* Editor / Console (clean & serious dark slate) */
+  --color-console: #192130;
+  --color-console-text: #E9EEF5;
 }
 
 :root {
-  --bg-canvas: #F8FAFC;
+  --bg-canvas: #FCF7EE;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F6FA;
-  --text-primary: #172033;
-  --text-secondary: #475467;
-  --text-muted: #667085;
-  --border-quiet: #E6EAF0;
-  --border-control: #8491A6;
-
-  --primary: #2558E5;
-  --primary-hover: #1D49C4;
-  --primary-pressed: #173BA3;
-  --primary-soft: #EAF0FF;
-
-  --mint: #BDEFD9;
-  --mint-soft: #E8F9F1;
-  --mint-text: #146C4B;
-  --mint-deep: #115E42;
-
-  --lemon: #FFE16B;
-  --lemon-soft: #FFF8D6;
-  --lemon-text: #7A5900;
-  --lemon-deep: #5C4400;
-
-  --coral: #FF8A70;
-  --coral-soft: #FFF1EE;
-  --coral-text: #B53D24;
-  --coral-deep: #A6361F;
-
-  --danger-soft: #FEF3F2;
-  --danger-text: #B42318;
+  --bg-subtle: #F4EDE0;
+  --text-primary: #2B2623;
+  --text-secondary: #5C554E;
+  --text-muted: #766D64;
+  --border-quiet: #EAE1D3;
+  --border-lip: #DDD0BD;
   --focus-ring: #2558E5;
-
-  --console-bg: #101828;
-  --console-text: #E6EAF0;
-
-  --shadow-card: 0 1px 2px rgba(23, 32, 51, 0.04);
-  --shadow-floating: 0 8px 24px rgba(23, 32, 51, 0.08);
 }
 
 html {
@@ -90,12 +72,21 @@ html {
 body {
   overflow-x: hidden;
   margin: 0;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(rgba(221, 208, 189, 0.36) 1.25px, transparent 1.25px);
+  background-size: 26px 26px;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.005em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep Python operators exact (no != -> ≠ ligature confusion) */
 .font-mono,
 code,
 pre,
@@ -104,36 +95,191 @@ textarea.font-mono {
   font-feature-settings: "liga" 0, "calt" 0;
 }
 
-/* Crisp accessible focus ring */
+/* Clear accessible focus ring */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2.5px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* Calm surface card utility */
+/* Squircle soft tactile card (warm cream universe, gentle elevation) */
 .cantoon-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border-quiet);
-  border-radius: 20px;
-  box-shadow: var(--shadow-card);
+  border: 1.5px solid var(--border-quiet);
+  border-bottom-width: 3px;
+  border-bottom-color: var(--border-lip);
+  border-radius: 24px;
+  box-shadow: 0 2px 10px rgba(43, 38, 35, 0.035);
 }
 
 .cantoon-floating {
   background: var(--bg-surface);
-  border: 1px solid var(--border-quiet);
-  box-shadow: var(--shadow-floating);
+  border: 1.5px solid var(--border-quiet);
+  border-bottom-width: 3px;
+  border-bottom-color: var(--border-lip);
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgba(43, 38, 35, 0.10);
 }
 
-/* Tactile keycap edge for Arrange code chips */
+/* Reusable friendly tactile buttons (subtle warmth, not neon arcade) */
+.cantoon-btn-primary,
+.duo-btn-blue {
+  background-color: #2558E5;
+  color: #FFFFFF;
+  border: 1.5px solid #1D49C4;
+  border-bottom: 3px solid #153796;
+  border-radius: 16px;
+  font-weight: 800;
+  transition: transform 110ms ease, background-color 140ms ease, border-bottom-width 110ms ease;
+}
+.cantoon-btn-primary:hover:not(:disabled),
+.duo-btn-blue:hover:not(:disabled) {
+  background-color: #1F4FD1;
+}
+.cantoon-btn-primary:active:not(:disabled),
+.duo-btn-blue:active:not(:disabled) {
+  transform: translateY(1.5px);
+  border-bottom-width: 1.5px;
+}
+
+.cantoon-btn-mint,
+.duo-btn-green {
+  background-color: #1F7A52;
+  color: #FFFFFF;
+  border: 1.5px solid #186443;
+  border-bottom: 3px solid #124B32;
+  border-radius: 16px;
+  font-weight: 800;
+  transition: transform 110ms ease, background-color 140ms ease, border-bottom-width 110ms ease;
+}
+.cantoon-btn-mint:hover:not(:disabled),
+.duo-btn-green:hover:not(:disabled) {
+  background-color: #1B6B48;
+}
+.cantoon-btn-mint:active:not(:disabled),
+.duo-btn-green:active:not(:disabled) {
+  transform: translateY(1.5px);
+  border-bottom-width: 1.5px;
+}
+
+.cantoon-btn-butter,
+.duo-btn-gold {
+  background-color: #FFE38A;
+  color: #4D3500;
+  border: 1.5px solid #EAC760;
+  border-bottom: 3px solid #D5AE3C;
+  border-radius: 16px;
+  font-weight: 800;
+  transition: transform 110ms ease, background-color 140ms ease, border-bottom-width 110ms ease;
+}
+.cantoon-btn-butter:hover:not(:disabled),
+.duo-btn-gold:hover:not(:disabled) {
+  background-color: #FFDC70;
+}
+.cantoon-btn-butter:active:not(:disabled),
+.duo-btn-gold:active:not(:disabled) {
+  transform: translateY(1.5px);
+  border-bottom-width: 1.5px;
+}
+
+.cantoon-btn-soft,
+.duo-btn-white {
+  background-color: #FFFFFF;
+  color: #2B2623;
+  border: 1.5px solid #E2D7C6;
+  border-bottom: 3px solid #D1C2AC;
+  border-radius: 16px;
+  font-weight: 800;
+  transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease, border-bottom-width 110ms ease;
+}
+.cantoon-btn-soft:hover:not(:disabled),
+.duo-btn-white:hover:not(:disabled) {
+  background-color: #FBF6EC;
+  border-color: #D1C2AC;
+}
+.cantoon-btn-soft:active:not(:disabled),
+.duo-btn-white:active:not(:disabled) {
+  transform: translateY(1.5px);
+  border-bottom-width: 1.5px;
+}
+
+/* Gentle tactile keycap edge for Arrange code chips */
 .cantoon-chip-keycap {
-  border-bottom: 2px solid #CBD5E1;
+  border-width: 1.5px;
+  border-bottom-width: 3px;
+  border-color: #E2D7C6;
+  border-bottom-color: #D1C2AC;
 }
 .cantoon-chip-keycap:active {
-  transform: translateY(1px);
-  border-bottom-width: 1px;
+  transform: translateY(1.5px);
+  border-bottom-width: 1.5px;
 }
 
-/* Smooth reduced-motion respect */
+/* Soft highlight stripe inside progress bars */
+.duo-progress-fill {
+  position: relative;
+  overflow: hidden;
+}
+.duo-progress-fill::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Soft squircle stepping-stone path node */
+.duo-path-node {
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 130ms ease;
+}
+.duo-path-node:hover {
+  transform: translateY(-2px);
+}
+.duo-path-node:active {
+  transform: translateY(2px);
+}
+
+/* Rewarding gentle micro-animations */
+@keyframes cantoon-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.animate-duo-bob,
+.animate-cantoon-float {
+  animation: cantoon-float 2.4s ease-in-out infinite;
+}
+
+@keyframes cantoon-pop {
+  0% {
+    transform: scale(0.97) translateY(4px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+.animate-duo-pop,
+.animate-cantoon-pop {
+  animation: cantoon-pop 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cantoon-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+.animate-cantoon-wiggle {
+  animation: cantoon-wiggle 420ms ease-in-out;
+}
+
+/* Respect reduced motion globally & via user preference toggle */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -137,3 +137,24 @@ test('XP ledger stays idempotent when offline events re-sync', () => {
   const second = appendIdempotentXp(first, entry);
   assert.equal(second.length, 1);
 });
+
+test('Every Unit 1 concept has a unique specialized mini-game', async () => {
+  const { CONCEPTS } = await import('../data/curriculum.ts');
+  const { CONCEPT_GAMES } = await import('../data/conceptGames.ts');
+  const gameIds = new Set(CONCEPT_GAMES.map((g) => g.gameId));
+  assert.equal(gameIds.size, CONCEPT_GAMES.length);
+  for (const concept of CONCEPTS) {
+    assert.ok(
+      CONCEPT_GAMES.some((g) => g.conceptId === concept.id),
+      `Missing specialized game for concept ${concept.id}`,
+    );
+  }
+});
+
+test('Safe arithmetic evaluator respects precedence, parentheses, and rejects bad syntax', async () => {
+  const { evaluateSafeArithmetic } = await import('../data/conceptGames.ts');
+  assert.equal(evaluateSafeArithmetic(['tea', '*', '2', '+', 'cake'], { tea: 3, cake: 5 }).value, 11);
+  assert.equal(evaluateSafeArithmetic(['(', 'pen', '+', 'pad', ')', '*', '2'], { pen: 2, pad: 7 }).value, 18);
+  assert.equal(evaluateSafeArithmetic(['tea', '+'], { tea: 3 }).value, null);
+  assert.ok(evaluateSafeArithmetic(['(', 'tea'], { tea: 3 }).error);
+});

@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, authFetch, logOut, signInWithGoogle } from '../lib/firebase.ts';
+import {
+  auth,
+  authFetch,
+  logOut,
+  resetPasswordWithEmail,
+  signInWithEmail,
+  signUpWithEmail,
+} from '../lib/firebase.ts';
 import type {
   ActiveRoute,
   ConceptProgressRecord,
@@ -68,13 +75,18 @@ interface LearnerContextValue {
   dueReviews: ConceptProgressRecord[];
   todayMinutes: number;
   totalXp: number;
-  signIn: () => Promise<void>;
+  signIn: () => void;
+  openAuthScreen: (returnTab?: ActiveRoute extends never ? never : 'home' | 'learn' | 'practice' | 'projects' | 'profile', initialMode?: 'signin' | 'signup') => void;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  signUpEmail: (name: string, email: string, password: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   completeOnboarding: (opts: {
     goal: GoalId;
     experience: ExperiencePrior;
     dailyGoal: 5 | 10 | 15 | 20;
     activeTrackId?: string;
+    skipAuthPrompt?: boolean;
   }) => void;
   updatePreferences: (patch: Partial<LearnerPreferences>) => void;
   changeDailyGoal: (minutes: 5 | 10 | 15 | 20) => void;
@@ -288,6 +300,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       experience: ExperiencePrior;
       dailyGoal: 5 | 10 | 15 | 20;
       activeTrackId?: string;
+      skipAuthPrompt?: boolean;
     }) => {
       setSnapshot((prev) => ({
         ...prev,
@@ -300,7 +313,11 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           activeTrackId: opts.activeTrackId ?? 'python-beginner',
         },
       }));
-      setRoute({ view: 'app', tab: 'home' });
+      if (opts.skipAuthPrompt || auth.currentUser) {
+        setRoute({ view: 'app', tab: 'home' });
+      } else {
+        setRoute({ view: 'auth', returnTab: 'home', initialMode: 'signup' });
+      }
     },
     [],
   );
@@ -555,8 +572,38 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return JSON.stringify(snapshot, null, 2);
   }, [snapshot]);
 
-  const signIn = useCallback(async () => {
-    await signInWithGoogle();
+  const openAuthScreen = useCallback(
+    (
+      returnTab: 'home' | 'learn' | 'practice' | 'projects' | 'profile' = 'home',
+      initialMode: 'signin' | 'signup' = 'signin',
+    ) => {
+      setRoute({ view: 'auth', returnTab, initialMode });
+    },
+    [],
+  );
+
+  const signIn = useCallback(() => {
+    setRoute((prev) => {
+      const returnTab =
+        prev.view === 'app'
+          ? prev.tab
+          : prev.view === 'lesson' || prev.view === 'concept-game' || prev.view === 'practice-session' || prev.view === 'placement'
+            ? prev.returnTab
+            : 'home';
+      return { view: 'auth', returnTab, initialMode: 'signin' };
+    });
+  }, []);
+
+  const signInEmail = useCallback(async (email: string, password: string) => {
+    await signInWithEmail(email, password);
+  }, []);
+
+  const signUpEmail = useCallback(async (name: string, email: string, password: string) => {
+    await signUpWithEmail(name, email, password);
+  }, []);
+
+  const sendPasswordReset = useCallback(async (email: string) => {
+    await resetPasswordWithEmail(email);
   }, []);
 
   const signOutUser = useCallback(async () => {
@@ -584,6 +631,10 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         todayMinutes,
         totalXp,
         signIn,
+        openAuthScreen,
+        signInEmail,
+        signUpEmail,
+        sendPasswordReset,
         signOutUser,
         completeOnboarding,
         updatePreferences,

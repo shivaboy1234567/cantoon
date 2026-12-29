@@ -19,6 +19,8 @@ export type ActiveRoute =
   | { view: 'app'; tab: NavTab; learnSubTab?: 'path' | 'explore'; selectedProjectId?: string | null }
   | { view: 'lesson'; lessonId: string; returnTab: NavTab }
   | { view: 'practice-session'; mode: 'mixed' | 'debug' | 'write' | 'concept'; conceptId?: string; returnTab: NavTab }
+  | { view: 'concept-game'; conceptId: string; returnTab: NavTab }
+  | { view: 'auth'; returnTab: NavTab; initialMode?: 'signin' | 'signup' }
   | { view: 'placement'; purpose: 'onboarding' | 'unit-skip'; unitId?: string; returnTab: NavTab };
 
 export interface HintItem {

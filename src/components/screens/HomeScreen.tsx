@@ -3,16 +3,20 @@ import {
   ArrowRight,
   CheckCircle2,
   FolderGit2,
+  Gamepad2,
   Leaf,
   Repeat,
   RotateCcw,
   ShieldCheck,
+  Star,
+  Target,
   X,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { CONCEPTS, LESSONS, PROJECTS } from '../../data/curriculum.ts';
+import { getConceptGame } from '../../data/conceptGames.ts';
 import { calculateBadges } from '../../engine/mastery.ts';
-import { MasteryIndicator } from '../shared/Primitives.tsx';
+import { MasteryIndicator, PipMascot, PipSpeechBubble, ProgressPill } from '../shared/Primitives.tsx';
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -52,34 +56,45 @@ export const HomeScreen: React.FC = () => {
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6 lg:gap-8 items-start">
-        {/* Primary Zone */}
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_308px] gap-6 lg:gap-8 items-start">
+        {/* Primary Learning Zone */}
         <div className="space-y-6 min-w-0">
-          {/* Header */}
-          <div>
-            <h1 className="text-[26px] font-bold tracking-[-0.015em] text-[#172033]">
-              {greetingName ? `${timeGreeting}, ${greetingName}` : isBrandNew ? 'Welcome to Cantoon' : timeGreeting}
-            </h1>
-            <p className="mt-1 text-sm text-[#667085]">
-              Python Beginner · Unit 1 · Lesson {nextLesson.order} of {LESSONS.length}
-            </p>
+          {/* Warm Pip Greeting */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <PipMascot
+              mood={goalMet ? 'celebrate' : isBrandNew ? 'wave' : 'code'}
+              size={82}
+              ring
+            />
+            <div className="flex-1 min-w-0">
+              <h1 className="font-display text-[28px] sm:text-[32px] font-semibold tracking-[-0.01em] text-[#2B2623]">
+                {greetingName ? `${timeGreeting}, ${greetingName}` : isBrandNew ? 'Welcome to Cantoon' : timeGreeting}
+              </h1>
+              <PipSpeechBubble direction="left" tone="sky" className="mt-1.5 inline-block max-w-full">
+                {goalMet
+                  ? 'You reached today’s goal — rest here or try one more step whenever you like.'
+                  : isBrandNew
+                    ? 'Ready for your first 5-minute Python lesson?'
+                    : `Next up: Unit 1 · Lesson ${nextLesson.order} of ${LESSONS.length}.`}
+              </PipSpeechBubble>
+            </div>
           </div>
 
           {/* Gentle dismissible Save Progress banner AFTER Lesson 1 */}
           {showSavePromptBanner && (
-            <div className="rounded-[16px] bg-[#EAF0FF] border border-[#C7D7FE] p-4 flex items-center justify-between gap-4">
+            <div className="rounded-[20px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] border-b-[3px] border-b-[#78BCEF] p-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#1D49C4]">Save your Lesson 1 progress</p>
-                <p className="text-xs text-[#475467] mt-0.5">
-                  Sign in with Google to keep your mastery map synced across devices.
+                <p className="font-display text-base font-semibold text-[#165482]">Save your Lesson 1 progress</p>
+                <p className="text-xs font-semibold text-[#3C5870] mt-0.5">
+                  Sign in with your Cantoon account to keep your skill map synced across devices.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => void signIn()}
-                  className="px-3.5 py-2 rounded-[10px] bg-[#2558E5] hover:bg-[#1D49C4] text-white text-xs font-semibold whitespace-nowrap min-h-[38px]"
+                  onClick={() => signIn()}
+                  className="cantoon-btn-primary px-4 py-2 text-xs whitespace-nowrap min-h-[40px]"
                 >
                   Sign in
                 </button>
@@ -87,7 +102,7 @@ export const HomeScreen: React.FC = () => {
                   type="button"
                   onClick={dismissSavePromptBanner}
                   aria-label="Dismiss sign-in suggestion"
-                  className="p-2 rounded-[8px] text-[#475467] hover:bg-white"
+                  className="p-2 rounded-[10px] text-[#165482] hover:bg-white/70"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -95,14 +110,14 @@ export const HomeScreen: React.FC = () => {
             </div>
           )}
 
-          {/* Optional gentle Recommended Review Banner (only if skipped unit missed first 2 items) */}
+          {/* Optional gentle Recommended Review Banner */}
           {needsReviewBanner && (
-            <div className="rounded-[16px] bg-[#FFF8D6] border border-[#F0D97C] p-4 flex items-center justify-between gap-4">
+            <div className="rounded-[20px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] border-b-[3px] border-b-[#DFBA4D] p-4 flex items-center justify-between gap-4">
               <div className="flex items-start gap-3 min-w-0">
-                <RotateCcw className="w-5 h-5 text-[#7A5900] mt-0.5 shrink-0" aria-hidden="true" />
+                <RotateCcw className="w-5 h-5 text-[#9A6700] mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-semibold text-[#5C4400]">Recommended review</p>
-                  <p className="text-xs text-[#5C4400] mt-0.5">
+                  <p className="font-display text-base font-semibold text-[#745000]">Recommended review</p>
+                  <p className="text-xs font-semibold text-[#745000] mt-0.5 opacity-90">
                     A quick 3-minute refresher on a skipped concept can help lock it in.
                   </p>
                 </div>
@@ -112,43 +127,42 @@ export const HomeScreen: React.FC = () => {
                 onClick={() =>
                   setRoute({ view: 'practice-session', mode: 'mixed', returnTab: 'home' })
                 }
-                className="px-3.5 py-2 rounded-[10px] bg-white border border-[#E6D17B] text-[#5C4400] text-xs font-semibold whitespace-nowrap min-h-[38px] shrink-0"
+                className="cantoon-btn-soft px-3.5 py-2 text-xs whitespace-nowrap min-h-[40px] shrink-0"
               >
                 Open review
               </button>
             </div>
           )}
 
-          {/* Hero ContinueLearningCard */}
-          <section className="cantoon-card p-6 sm:p-8 space-y-5">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#FFE16B] text-[#5C4400] text-xs font-semibold">
-                {isBrandNew ? 'Recommended first step' : 'Recommended next'}
+          {/* Cozy Hero Continue Learning Card (Butter + Cream warmth, single clear CTA) */}
+          <section className="rounded-[28px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] border-b-[4px] border-b-[#DFBA4D] p-6 sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-white border border-[#F2D377] text-[#745000] text-xs font-bold">
+                {isBrandNew ? 'Recommended first step' : 'Continue learning'}
               </span>
-              <span className="text-xs text-[#667085] tabular-nums">
-                ~{nextLesson.estimatedMinutes} min
+              <span className="text-xs font-bold text-[#745000]/80 tabular-nums">
+                Python Unit 1 · ~{nextLesson.estimatedMinutes} min
               </span>
             </div>
 
             <div>
-              <h2 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.015em] text-[#172033]">
+              <h2 className="font-display text-[26px] sm:text-[30px] font-semibold leading-tight text-[#2B2623]">
                 {isBrandNew ? `Lesson 1: ${nextLesson.title}` : nextLesson.title}
               </h2>
-              <p className="mt-2 text-[15px] text-[#475467] leading-relaxed max-w-[54ch]">
+              <p className="mt-2 text-[15px] font-semibold text-[#5C554E] leading-relaxed max-w-[54ch]">
                 {nextLesson.subtitle}
               </p>
             </div>
 
-            {/* Unboxed mode metadata */}
-            <div className="text-xs font-medium text-[#667085]">
+            <div className="text-xs font-bold text-[#745000]/80">
               {nextLesson.modes
                 .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
                 .join(' · ')}
             </div>
 
-            <div className="pt-1 border-t border-[#E6EAF0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <p className="text-xs text-[#475467] max-w-[38ch]">
-                <span className="font-semibold text-[#172033]">Why:</span>{' '}
+            <div className="pt-4 border-t-[1.5px] border-[#F2D377]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p className="text-xs font-semibold text-[#5C554E] max-w-[38ch]">
+                <span className="font-extrabold text-[#2B2623]">Why:</span>{' '}
                 {nextLesson.whyRecommended}
               </p>
               <button
@@ -156,51 +170,81 @@ export const HomeScreen: React.FC = () => {
                 onClick={() =>
                   setRoute({ view: 'lesson', lessonId: nextLesson.id, returnTab: 'home' })
                 }
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] active:bg-[#173BA3] text-white text-sm font-semibold transition-colors whitespace-nowrap min-h-[46px] shrink-0"
+                className="cantoon-btn-primary inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[15px] whitespace-nowrap min-h-[48px] shrink-0"
               >
-                <span>{isBrandNew ? 'Start Python Lesson 1' : 'Continue lesson'}</span>
+                <span>{isBrandNew ? 'Start Lesson 1' : 'Continue lesson'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </section>
 
-          {/* Compact Unit 1 Concept Snapshot */}
+          {/* Warm Concept Games Grid (every Unit 1 concept has its own specialized game) */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-[#172033]">Concepts in Unit 1</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-xl font-semibold text-[#2B2623]">Unit 1 Concept Games</h2>
+                <span className="px-2 py-0.5 rounded-full bg-[#FFF8DC] border border-[#F2D377] text-[11px] font-extrabold text-[#745000] tabular-nums">
+                  8 games
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={() => setRoute({ view: 'app', tab: 'profile' })}
-                className="text-xs font-semibold text-[#2558E5] hover:text-[#1D49C4] hover:underline"
+                onClick={() => setRoute({ view: 'app', tab: 'projects' })}
+                className="text-xs font-bold text-[#2558E5] hover:underline"
               >
-                Full skill map
+                All games &amp; builds
               </button>
             </div>
 
-            <div className="cantoon-card divide-y divide-[#E6EAF0] overflow-hidden">
-              {CONCEPTS.slice(0, 5).map((concept) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {CONCEPTS.map((concept, idx) => {
                 const state = snapshot.concepts[concept.id]?.state ?? 'not-started';
+                const game = getConceptGame(concept.id);
+                const solved = game
+                  ? snapshot.xpLedger.some((e) => e.eventId === `game-${game.gameId}`)
+                  : false;
+                const tileAccents = [
+                  'bg-[#EAF9F1] text-[#176642] border-[#C6F0DA]',
+                  'bg-[#ECF6FF] text-[#165482] border-[#CBE8FF]',
+                  'bg-[#FFF8DC] text-[#745000] border-[#FFE89E]',
+                  'bg-[#FFF1E8] text-[#9E3F1A] border-[#FFDCC9]',
+                ];
                 return (
                   <button
                     key={concept.id}
                     type="button"
                     onClick={() =>
                       setRoute({
-                        view: 'practice-session',
-                        mode: 'concept',
+                        view: 'concept-game',
                         conceptId: concept.id,
                         returnTab: 'home',
                       })
                     }
-                    className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] transition-colors min-h-[52px]"
+                    className="cantoon-card p-4 flex items-center gap-3 text-left hover:border-[#9ED0F7] transition-colors active:translate-y-[1px]"
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#172033] truncate">
+                    <div
+                      className={`w-10 h-10 rounded-[13px] border flex items-center justify-center font-display text-base font-semibold shrink-0 ${tileAccents[idx % tileAccents.length]}`}
+                    >
+                      {solved ? (
+                        <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                      ) : (
+                        idx + 1
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="text-sm font-extrabold text-[#2B2623] leading-snug">
                         {concept.title}
                       </div>
-                      <div className="text-xs text-[#667085] truncate">{concept.description}</div>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <MasteryIndicator state={state} compact />
+                        {game && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F4EDE0] text-[10px] font-bold text-[#5C554E] whitespace-nowrap shrink-0">
+                            <Gamepad2 className="w-3 h-3" aria-hidden="true" />
+                            <span>{game.title}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <MasteryIndicator state={state} compact />
                   </button>
                 );
               })}
@@ -208,45 +252,83 @@ export const HomeScreen: React.FC = () => {
           </section>
         </div>
 
-        {/* Right Helper Column (280px on Desktop, stacks cleanly below on Tablet/Mobile) */}
+        {/* Right Helper Column */}
         <aside className="space-y-4">
-          {/* Daily Mission Card (Minutes, NOT XP) */}
+          {/* Cute Stat Pair (Mint + Sky) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-[22px] bg-[#ECF6FF] border-[1.5px] border-b-[3px] border-[#9ED0F7] border-b-[#78BCEF] p-3.5 text-center">
+              <div className="flex items-center justify-center gap-1 text-[#165482]">
+                <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                <span className="text-[11px] font-bold">Evidence XP</span>
+              </div>
+              <div className="font-display text-2xl font-semibold text-[#165482] tabular-nums mt-0.5">
+                {totalXp}
+              </div>
+            </div>
+            <div className="rounded-[22px] bg-[#EAF9F1] border-[1.5px] border-b-[3px] border-[#8CD9B2] border-b-[#69C598] p-3.5 text-center">
+              <div className="flex items-center justify-center gap-1 text-[#176642]">
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="text-[11px] font-bold">Badges</span>
+              </div>
+              <div className="font-display text-2xl font-semibold text-[#176642] tabular-nums mt-0.5">
+                {earnedBadgeCount}/{badges.length}
+              </div>
+            </div>
+          </div>
+
+          {snapshot.preferences.streakEnabled && (
+            <div className="rounded-[20px] bg-[#FFF1E8] border-[1.5px] border-b-[3px] border-[#F2B696] border-b-[#E09973] px-4 py-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-[#9E3F1A]">
+                <Leaf className="w-4 h-4" aria-hidden="true" />
+                <span>Gentle streak (grace day on)</span>
+              </span>
+              <span className="font-display text-lg font-semibold text-[#9E3F1A] tabular-nums">
+                {snapshot.preferences.streakDays}d
+              </span>
+            </div>
+          )}
+
+          {/* Daily Mission Card (Active Minutes) */}
           <div className="cantoon-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#172033]">Daily mission</h2>
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-[#1F7A52]" aria-hidden="true" />
+                <h2 className="font-display text-lg font-semibold text-[#2B2623]">Daily mission</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setRoute({ view: 'app', tab: 'profile' })}
-                className="text-xs font-semibold text-[#2558E5] hover:underline"
+                className="text-xs font-bold text-[#2558E5] hover:underline"
               >
-                Edit goal
+                Edit
               </button>
             </div>
+
             <div className="flex items-baseline justify-between gap-2 tabular-nums">
-              <span className="text-2xl font-bold text-[#172033]">
-                {todayMinutes.toFixed(todayMinutes % 1 === 0 ? 0 : 1)} / {dailyGoal}
+              <span className="font-display text-2xl font-semibold text-[#2B2623]">
+                {todayMinutes.toFixed(todayMinutes % 1 === 0 ? 0 : 1)} / {dailyGoal} min
               </span>
-              <span className="text-xs font-medium text-[#667085]">active minutes</span>
+              <span className="text-xs font-bold text-[#766D64]">{goalPct}%</span>
             </div>
-            <div className="h-2.5 rounded-full bg-[#E6EAF0] overflow-hidden" role="progressbar" aria-valuenow={goalPct} aria-valuemin={0} aria-valuemax={100} aria-label="Daily practice minutes progress">
-              <div
-                className={`h-full rounded-full transition-all duration-200 ${
-                  goalMet ? 'bg-[#146C4B]' : 'bg-[#2558E5]'
-                }`}
-                style={{ width: `${goalPct}%` }}
-              />
-            </div>
+
+            <ProgressPill
+              percent={goalPct}
+              tone={goalMet ? 'mint' : 'butter'}
+              label="Daily practice minutes progress"
+              size="md"
+            />
+
             {goalMet ? (
-              <p className="text-xs font-medium text-[#115E42] flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Daily goal reached — stop whenever you like.</span>
+              <p className="text-xs font-bold text-[#176642] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Goal reached — stop whenever you like.</span>
               </p>
             ) : snapshot.preferences.pendingDailyGoalMinutes ? (
-              <p className="text-xs text-[#667085]">
+              <p className="text-xs font-semibold text-[#766D64]">
                 New goal ({snapshot.preferences.pendingDailyGoalMinutes} min) applies tomorrow.
               </p>
             ) : (
-              <p className="text-xs text-[#667085]">
+              <p className="text-xs font-semibold text-[#766D64]">
                 Active practice counts toward your daily habit.
               </p>
             )}
@@ -254,13 +336,15 @@ export const HomeScreen: React.FC = () => {
 
           {/* Review Ready Card */}
           <div className="cantoon-card p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#172033]">
-              <Repeat className="w-4 h-4 text-[#2558E5]" aria-hidden="true" />
-              <h2>Review ready</h2>
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-[11px] bg-[#FFF8DC] border border-[#F2D377] text-[#745000] flex items-center justify-center">
+                <Repeat className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-lg font-semibold text-[#2B2623]">Review ready</h2>
             </div>
             {dueReviews.length > 0 ? (
               <>
-                <p className="text-sm text-[#475467] tabular-nums">
+                <p className="text-sm font-semibold text-[#5C554E] tabular-nums">
                   {dueReviews.length} concept{dueReviews.length === 1 ? '' : 's'} due today (capped at 15).
                 </p>
                 <button
@@ -268,29 +352,31 @@ export const HomeScreen: React.FC = () => {
                   onClick={() =>
                     setRoute({ view: 'practice-session', mode: 'mixed', returnTab: 'home' })
                   }
-                  className="w-full py-2.5 px-4 rounded-[12px] border border-[#2558E5] text-[#1D49C4] hover:bg-[#EAF0FF] text-xs font-semibold transition-colors min-h-[40px]"
+                  className="cantoon-btn-butter w-full py-2.5 px-4 text-xs min-h-[42px]"
                 >
                   Start {Math.max(2, dueReviews.length)}-min review
                 </button>
               </>
             ) : (
-              <p className="text-xs text-[#667085] leading-relaxed">
+              <p className="text-xs font-semibold text-[#766D64] leading-relaxed">
                 {isBrandNew
-                  ? 'Reviews appear after your first completed exercise.'
-                  : 'All caught up today. Next spaced review opens tomorrow.'}
+                  ? 'Spaced reviews appear after your first completed exercise.'
+                  : 'All caught up today. Next review opens tomorrow.'}
               </p>
             )}
           </div>
 
-          {/* Active Project Milestone Card */}
+          {/* Active Project Card */}
           <div className="cantoon-card p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#172033]">
-              <FolderGit2 className="w-4 h-4 text-[#146C4B]" aria-hidden="true" />
-              <h2>Active project</h2>
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-[11px] bg-[#FFF1E8] border border-[#F2B696] text-[#9E3F1A] flex items-center justify-center">
+                <FolderGit2 className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-lg font-semibold text-[#2B2623]">Active project</h2>
             </div>
             <div>
-              <div className="text-sm font-semibold text-[#172033]">{guessingGame.title}</div>
-              <p className="text-xs text-[#667085] mt-0.5 tabular-nums">
+              <div className="text-sm font-extrabold text-[#2B2623]">{guessingGame.title}</div>
+              <p className="text-xs font-semibold text-[#766D64] mt-0.5 tabular-nums">
                 {projectUnlocked
                   ? `${verifiedMilestones} of ${guessingGame.milestones.length} milestones verified`
                   : 'Unlocks after Lesson 1'}
@@ -301,38 +387,10 @@ export const HomeScreen: React.FC = () => {
               onClick={() =>
                 setRoute({ view: 'app', tab: 'projects', selectedProjectId: guessingGame.id })
               }
-              className="w-full py-2.5 px-4 rounded-[12px] border border-[#E6EAF0] bg-[#F8FAFC] hover:bg-[#EAF0FF] hover:border-[#2558E5] text-[#172033] text-xs font-semibold transition-colors min-h-[40px]"
+              className="cantoon-btn-soft w-full py-2.5 px-4 text-xs min-h-[42px]"
             >
               {projectUnlocked ? 'Open project' : 'Preview project'}
             </button>
-          </div>
-
-          {/* Quiet secondary progress footer */}
-          <div className="px-2 py-2 space-y-1.5 text-xs text-[#667085]">
-            <div className="flex items-center justify-between tabular-nums">
-              <span>Evidence XP</span>
-              <span className="font-semibold text-[#475467]">{totalXp} XP</span>
-            </div>
-            <div className="flex items-center justify-between tabular-nums">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#146C4B]" aria-hidden="true" />
-                <span>Verified badges</span>
-              </span>
-              <span className="font-semibold text-[#475467]">
-                {earnedBadgeCount} / {badges.length}
-              </span>
-            </div>
-            {snapshot.preferences.streakEnabled && (
-              <div className="flex items-center justify-between tabular-nums pt-1 border-t border-[#E6EAF0]">
-                <span className="inline-flex items-center gap-1.5 text-[#115E42]">
-                  <Leaf className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Streak (grace day on)</span>
-                </span>
-                <span className="font-semibold text-[#115E42]">
-                  {snapshot.preferences.streakDays} d
-                </span>
-              </div>
-            )}
           </div>
         </aside>
       </div>

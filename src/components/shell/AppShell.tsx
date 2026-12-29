@@ -12,12 +12,66 @@ import { TRACKS } from '../../data/curriculum.ts';
 import { BrandMark } from '../shared/Primitives.tsx';
 import type { NavTab } from '../../types/cantoon.ts';
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'learn', label: 'Learn', icon: Compass },
-  { id: 'practice', label: 'Practice', icon: Repeat },
-  { id: 'projects', label: 'Projects', icon: FolderGit2 },
-  { id: 'profile', label: 'Profile', icon: UserCircle2 },
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badgeBg: string;
+  badgeColor: string;
+  activeBg: string;
+  activeBorder: string;
+  activeText: string;
+}[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    icon: Home,
+    badgeBg: 'bg-[#ECF6FF]',
+    badgeColor: 'text-[#165482]',
+    activeBg: 'bg-[#ECF6FF]',
+    activeBorder: 'border-[#9ED0F7]',
+    activeText: 'text-[#165482]',
+  },
+  {
+    id: 'learn',
+    label: 'Learn',
+    icon: Compass,
+    badgeBg: 'bg-[#EAF9F1]',
+    badgeColor: 'text-[#176642]',
+    activeBg: 'bg-[#EAF9F1]',
+    activeBorder: 'border-[#8CD9B2]',
+    activeText: 'text-[#176642]',
+  },
+  {
+    id: 'practice',
+    label: 'Practice',
+    icon: Repeat,
+    badgeBg: 'bg-[#FFF8DC]',
+    badgeColor: 'text-[#745000]',
+    activeBg: 'bg-[#FFF8DC]',
+    activeBorder: 'border-[#F2D377]',
+    activeText: 'text-[#745000]',
+  },
+  {
+    id: 'projects',
+    label: 'Projects',
+    icon: FolderGit2,
+    badgeBg: 'bg-[#FFF1E8]',
+    badgeColor: 'text-[#9E3F1A]',
+    activeBg: 'bg-[#FFF1E8]',
+    activeBorder: 'border-[#F2B696]',
+    activeText: 'text-[#9E3F1A]',
+  },
+  {
+    id: 'profile',
+    label: 'Profile',
+    icon: UserCircle2,
+    badgeBg: 'bg-[#F4EDE0]',
+    badgeColor: 'text-[#5C554E]',
+    activeBg: 'bg-[#F4EDE0]',
+    activeBorder: 'border-[#DDD0BD]',
+    activeText: 'text-[#2B2623]',
+  },
 ];
 
 export const AppShell: React.FC<{
@@ -29,27 +83,27 @@ export const AppShell: React.FC<{
   const activeTrack = TRACKS.find((t) => t.id === snapshot.preferences.activeTrackId) ?? TRACKS[0];
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex text-[#2B2623]">
       {/* Desktop Left Rail (>= 1024px) & Tablet Icon Rail (768–1023px) */}
-      <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-[236px] shrink-0 bg-white border-r border-[#E6EAF0] sticky top-0 h-screen justify-between">
+      <aside className="hidden md:flex md:flex-col md:w-[82px] lg:w-[244px] shrink-0 bg-[#FFFDF9] border-r-[1.5px] border-[#EAE1D3] sticky top-0 h-screen justify-between">
         <div>
-          {/* Brand */}
-          <div className="h-16 px-4 lg:px-5 flex items-center gap-2.5">
+          {/* Cantoon Wordmark */}
+          <div className="h-[72px] px-4 lg:px-5 flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => onSelectTab('home')}
-              className="inline-flex items-center gap-2.5 focus-visible:rounded-[8px]"
+              className="inline-flex items-center gap-2.5 focus-visible:rounded-[12px]"
               aria-label="Cantoon home"
             >
-              <BrandMark size={26} />
-              <span className="hidden lg:inline text-[17px] font-bold tracking-[-0.02em] text-[#172033] whitespace-nowrap">
+              <BrandMark size={36} />
+              <span className="hidden lg:inline font-display text-[21px] font-semibold tracking-[-0.01em] text-[#2B2623] whitespace-nowrap">
                 Cantoon
               </span>
             </button>
           </div>
 
           {/* Primary Nav */}
-          <nav aria-label="Main navigation" className="px-2.5 lg:px-3 pt-2 space-y-1">
+          <nav aria-label="Main navigation" className="px-2.5 lg:px-3.5 pt-2 space-y-1.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -61,18 +115,22 @@ export const AppShell: React.FC<{
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={showBadge ? `${item.label}, ${dueReviews.length} due` : item.label}
-                  className={`w-full flex items-center justify-center lg:justify-between gap-3 px-3 py-2.5 rounded-[12px] text-sm font-semibold transition-colors min-h-[44px] ${
+                  className={`w-full flex items-center justify-center lg:justify-between gap-3 px-2.5 py-2 rounded-[16px] text-[14px] font-bold transition-colors min-h-[48px] border-[1.5px] ${
                     isActive
-                      ? 'bg-[#EAF0FF] text-[#1D49C4]'
-                      : 'text-[#475467] hover:bg-[#F3F6FA] hover:text-[#172033]'
+                      ? `${item.activeBg} ${item.activeBorder} ${item.activeText}`
+                      : 'border-transparent text-[#5C554E] hover:bg-[#F7F1E6] hover:text-[#2B2623]'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                    <span
+                      className={`w-8 h-8 rounded-[11px] flex items-center justify-center shrink-0 ${item.badgeBg} ${item.badgeColor}`}
+                    >
+                      <Icon className="w-[17px] h-[17px]" aria-hidden="true" />
+                    </span>
                     <span className="hidden lg:inline whitespace-nowrap">{item.label}</span>
                   </span>
                   {showBadge && (
-                    <span className="hidden lg:inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#FFE16B] text-[#5C4400] text-[11px] font-bold tabular-nums">
+                    <span className="hidden lg:inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#FFE38A] border border-[#EAC760] text-[#4D3500] text-[11px] font-extrabold tabular-nums">
                       {dueReviews.length}
                     </span>
                   )}
@@ -83,16 +141,16 @@ export const AppShell: React.FC<{
         </div>
 
         {/* Active track & Account footer */}
-        <div className="p-3 lg:p-4 border-t border-[#E6EAF0] space-y-3">
-          <div className="hidden lg:block">
-            <div className="text-[11px] font-semibold text-[#667085]">Active track</div>
-            <div className="mt-0.5 text-sm font-semibold text-[#172033] truncate">
+        <div className="p-3 lg:p-4 border-t-[1.5px] border-[#EAE1D3] space-y-3">
+          <div className="hidden lg:block rounded-[16px] bg-[#FCF7EE] border-[1.5px] border-[#EAE1D3] p-3">
+            <div className="text-[11px] font-bold text-[#766D64]">Active track</div>
+            <div className="mt-0.5 text-sm font-extrabold text-[#2B2623] truncate">
               {activeTrack.title}
             </div>
             <button
               type="button"
               onClick={() => setRoute({ view: 'app', tab: 'learn', learnSubTab: 'explore' })}
-              className="mt-1 text-xs font-semibold text-[#2558E5] hover:text-[#1D49C4] hover:underline"
+              className="mt-1 text-xs font-bold text-[#2558E5] hover:underline"
             >
               Switch track
             </button>
@@ -102,24 +160,24 @@ export const AppShell: React.FC<{
             <button
               type="button"
               onClick={() => onSelectTab('profile')}
-              className="w-full flex items-center justify-center lg:justify-start gap-2.5 p-2 rounded-[12px] hover:bg-[#F3F6FA] transition-colors"
+              className="w-full flex items-center justify-center lg:justify-start gap-2.5 p-2 rounded-[14px] hover:bg-[#F7F1E6] transition-colors"
             >
-              <div className="w-8 h-8 rounded-full bg-[#EAF0FF] text-[#1D49C4] flex items-center justify-center text-xs font-bold shrink-0">
+              <div className="w-8 h-8 rounded-[11px] bg-[#CBE8FF] border border-[#9ED0F7] text-[#165482] flex items-center justify-center text-xs font-extrabold shrink-0">
                 {(user.displayName || user.email || 'L')[0].toUpperCase()}
               </div>
               <div className="hidden lg:block min-w-0 text-left">
-                <div className="text-xs font-semibold text-[#172033] truncate">
+                <div className="text-xs font-extrabold text-[#2B2623] truncate">
                   {user.displayName || 'Learner'}
                 </div>
-                <div className="text-[11px] text-[#667085] truncate">Cloud saved</div>
+                <div className="text-[11px] font-semibold text-[#766D64] truncate">Cloud saved</div>
               </div>
             </button>
           ) : (
             <button
               type="button"
-              onClick={() => void signIn()}
-              aria-label="Sign in with Google"
-              className="w-full flex items-center justify-center lg:justify-start gap-2 px-3 py-2 rounded-[12px] border border-[#E6EAF0] bg-[#F8FAFC] hover:bg-[#EAF0FF] text-xs font-semibold text-[#172033] transition-colors min-h-[40px]"
+              onClick={() => signIn()}
+              aria-label="Sign in to Cantoon"
+              className="cantoon-btn-soft w-full flex items-center justify-center lg:justify-start gap-2 px-3 py-2 text-xs min-h-[42px]"
             >
               <LogIn className="w-4 h-4 text-[#2558E5] shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline whitespace-nowrap">Sign in to save</span>
@@ -129,14 +187,14 @@ export const AppShell: React.FC<{
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 pb-[80px] md:pb-8">
+      <main className="flex-1 min-w-0 pb-[84px] md:pb-10">
         {children}
       </main>
 
       {/* Mobile Bottom Fixed Tab Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 h-[64px] bg-white border-t border-[#E6EAF0] grid grid-cols-5 z-40"
+        className="md:hidden fixed bottom-0 inset-x-0 h-[66px] bg-[#FFFDF9] border-t-[1.5px] border-[#EAE1D3] grid grid-cols-5 z-40"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -148,14 +206,20 @@ export const AppShell: React.FC<{
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold transition-colors ${
-                isActive ? 'text-[#2558E5]' : 'text-[#667085]'
-              }`}
+              className="relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-bold transition-colors"
             >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              <span>{item.label}</span>
+              <span
+                className={`w-9 h-7 rounded-[10px] flex items-center justify-center transition-colors ${
+                  isActive
+                    ? `${item.activeBg} ${item.activeText} border-[1.5px] ${item.activeBorder}`
+                    : 'text-[#766D64]'
+                }`}
+              >
+                <Icon className="w-[17px] h-[17px]" aria-hidden="true" />
+              </span>
+              <span className={isActive ? item.activeText : 'text-[#766D64]'}>{item.label}</span>
               {showBadge && (
-                <span className="absolute top-1.5 right-[22%] min-w-[16px] h-4 px-1 rounded-full bg-[#FFE16B] text-[#5C4400] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-[20%] min-w-[16px] h-4 px-1 rounded-full bg-[#FFE38A] border border-[#EAC760] text-[#4D3500] text-[10px] font-extrabold flex items-center justify-center tabular-nums">
                   {dueReviews.length}
                 </span>
               )}

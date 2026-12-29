@@ -1,10 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
   Lock,
   Play,
   RotateCcw,
@@ -16,7 +15,8 @@ import {
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { LESSONS, TRACKS, UNITS } from '../../data/curriculum.ts';
 import { getUnit1MasterySummary } from '../../engine/mastery.ts';
-import { TrackIcon } from '../shared/Primitives.tsx';
+import { PipMascot, TrackIcon } from '../shared/Primitives.tsx';
+import { GameCardGrid } from '../games/GameCardGrid.tsx';
 import type { GoalId } from '../../types/cantoon.ts';
 
 const GOAL_FILTERS: { id: 'all' | GoalId; label: string; icon?: React.ComponentType<{ className?: string }> }[] = [
@@ -26,6 +26,9 @@ const GOAL_FILTERS: { id: 'all' | GoalId; label: string; icon?: React.ComponentT
   { id: 'app', label: 'App Dev', icon: Smartphone },
   { id: 'systems', label: 'Systems', icon: Cpu },
 ];
+
+// Gentle curved stepping-stone path offsets (original soft Cantoon wave)
+const NODE_OFFSETS = [0, -56, -84, -28, 56, 78, 22];
 
 export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
   initialSubTab = 'path',
@@ -49,18 +52,18 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
   };
 
   return (
-    <div className="max-w-[920px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10 space-y-6">
+    <div className="max-w-[920px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9 space-y-6">
       {/* Header + Segmented Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-[-0.015em] text-[#172033]">Learn</h1>
-          <p className="mt-1 text-sm text-[#667085]">
-            Follow your calm step-by-step path or explore future language tracks.
+          <h1 className="font-display text-[28px] sm:text-[32px] font-semibold text-[#2B2623]">Learn</h1>
+          <p className="mt-0.5 text-sm font-semibold text-[#766D64]">
+            Follow your stepping-stone pathway or explore future language tracks.
           </p>
         </div>
 
         <div
-          className="inline-flex items-center p-1 rounded-[12px] bg-[#E6EAF0]/70 self-start"
+          className="inline-flex items-center p-1 rounded-[16px] bg-[#F4EDE0] border-[1.5px] border-[#EAE1D3] self-start gap-1"
           role="tablist"
           aria-label="Learn view"
         >
@@ -69,10 +72,10 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
             role="tab"
             aria-selected={subTab === 'path'}
             onClick={() => setSubTab('path')}
-            className={`px-4 py-2 rounded-[9px] text-xs font-semibold transition-colors whitespace-nowrap min-h-[38px] ${
+            className={`px-4 py-2 rounded-[12px] text-xs font-bold transition-all whitespace-nowrap min-h-[38px] ${
               subTab === 'path'
-                ? 'bg-white text-[#172033] shadow-[0_1px_2px_rgba(23,32,51,0.06)]'
-                : 'text-[#475467] hover:text-[#172033]'
+                ? 'bg-white text-[#176642] border border-[#8CD9B2]'
+                : 'text-[#766D64] hover:text-[#2B2623] border border-transparent'
             }`}
           >
             My Path
@@ -82,10 +85,10 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
             role="tab"
             aria-selected={subTab === 'explore'}
             onClick={() => setSubTab('explore')}
-            className={`px-4 py-2 rounded-[9px] text-xs font-semibold transition-colors whitespace-nowrap min-h-[38px] ${
+            className={`px-4 py-2 rounded-[12px] text-xs font-bold transition-all whitespace-nowrap min-h-[38px] ${
               subTab === 'explore'
-                ? 'bg-white text-[#172033] shadow-[0_1px_2px_rgba(23,32,51,0.06)]'
-                : 'text-[#475467] hover:text-[#172033]'
+                ? 'bg-white text-[#165482] border border-[#9ED0F7]'
+                : 'text-[#766D64] hover:text-[#2B2623] border border-transparent'
             }`}
           >
             Explore Tracks
@@ -94,38 +97,32 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
       </div>
 
       {subTab === 'path' ? (
-        <div className="space-y-8">
-          {/* Unit 1 Card & Staggered Path Nodes */}
-          {UNITS.map((unit) => {
+        <div className="space-y-10">
+          {UNITS.map((unit, uIdx) => {
             const isUnit1 = unit.id === 'py-unit-1';
             const unitLessons = LESSONS.filter((l) => l.unitId === unit.id);
+            const firstUndone = unitLessons.find((l) => !snapshot.lessons[l.id]?.completed);
+
+            const bannerClass =
+              uIdx === 0
+                ? 'bg-[#EAF9F1] border-[#8CD9B2] border-b-[#69C598] text-[#176642]'
+                : 'bg-[#FFF1E8] border-[#F2B696] border-b-[#E09973] text-[#9E3F1A]';
 
             return (
-              <section key={unit.id} className="space-y-5">
-                <div className="cantoon-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="space-y-2.5 min-w-0">
-                    <div className="flex items-center gap-2 text-xs text-[#667085] tabular-nums">
-                      <span className="font-semibold text-[#1D49C4]">Python Beginner</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{unit.estimatedMinutesRange}</span>
-                      {isUnit1 && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {unit1Summary.practisingOrHigher} / {unit1Summary.total} concepts Practising+
-                          </span>
-                        </>
-                      )}
+              <section key={unit.id} className="space-y-7">
+                {/* Warm Pastel Unit Banner */}
+                <div
+                  className={`rounded-[26px] border-[1.5px] border-b-[4px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${bannerClass}`}
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="text-xs font-bold opacity-90 tabular-nums">
+                      Unit {uIdx + 1} · {unit.estimatedMinutesRange}
+                      {isUnit1 && ` · ${unit1Summary.practisingOrHigher}/${unit1Summary.total} concepts Practising+`}
                     </div>
-                    <h2 className="text-xl font-bold text-[#172033]">{unit.title}</h2>
-                    <ul className="space-y-1 text-sm text-[#475467]">
-                      {unit.outcomes.map((out, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#8491A6] shrink-0" aria-hidden="true" />
-                          <span>{out}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <h2 className="font-display text-2xl font-semibold text-[#2B2623]">{unit.title}</h2>
+                    <p className="text-sm font-semibold text-[#5C554E] max-w-[48ch]">
+                      {unit.outcomes[0]}
+                    </p>
                   </div>
 
                   {isUnit1 && (
@@ -139,149 +136,179 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                           returnTab: 'learn',
                         })
                       }
-                      className="px-4 py-2.5 rounded-[12px] border border-[#8491A6] bg-white hover:bg-[#F3F6FA] text-xs font-semibold text-[#172033] whitespace-nowrap min-h-[42px] shrink-0 self-start"
+                      className="cantoon-btn-soft px-4 py-2.5 text-xs whitespace-nowrap min-h-[42px] shrink-0 self-start sm:self-center"
                     >
-                      {unit1Skipped ? 'Retake mastery check' : 'Skip with mastery check'}
+                      {unit1Skipped ? 'Retake mastery check' : 'Skip with check'}
                     </button>
                   )}
                 </div>
 
-                {/* Vertical Nodes */}
+                {/* Original Playful Squircle Stepping-Stone Pathway */}
                 {unitLessons.length > 0 ? (
-                  <div className="relative pl-6 sm:pl-10 space-y-3">
-                    {/* Spine */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute left-[59px] sm:left-[75px] top-8 bottom-8 w-[2px] bg-[#E6EAF0]"
-                    />
+                  <div className="relative py-4 flex flex-col items-center">
+                    {/* Small expressive Pip companion on desktop */}
+                    <div className="hidden md:flex flex-col items-center absolute right-4 lg:right-10 top-[26%] pointer-events-none select-none">
+                      <PipMascot
+                        mood={unit1Summary.practisingOrHigher > 0 ? 'celebrate' : 'wave'}
+                        size={96}
+                        ring
+                        decorative
+                      />
+                      <span className="mt-2 px-3 py-1 rounded-full bg-white border-[1.5px] border-[#EAE1D3] text-xs font-bold text-[#5C554E]">
+                        One step at a time
+                      </span>
+                    </div>
 
-                    {unitLessons.map((lesson, idx) => {
-                      const done = Boolean(snapshot.lessons[lesson.id]?.completed);
-                      const prereqDone =
-                        !lesson.prerequisiteLessonId ||
-                        Boolean(snapshot.lessons[lesson.prerequisiteLessonId]?.completed) ||
-                        unit1Skipped;
-                      const firstUndone = unitLessons.find(
-                        (l) => !snapshot.lessons[l.id]?.completed,
-                      );
-                      const isRecommended = !done && firstUndone?.id === lesson.id;
-                      const needsReview = lesson.conceptIds.some(
-                        (cid) => snapshot.concepts[cid]?.recommendedReview,
-                      );
-                      const isLocked = !done && !prereqDone && !isRecommended;
-                      const isSelected = selectedLessonId === lesson.id;
+                    <div className="flex flex-col items-center gap-7 w-full max-w-[440px]">
+                      {unitLessons.map((lesson, idx) => {
+                        const done = Boolean(snapshot.lessons[lesson.id]?.completed);
+                        const prereqDone =
+                          !lesson.prerequisiteLessonId ||
+                          Boolean(snapshot.lessons[lesson.prerequisiteLessonId]?.completed) ||
+                          unit1Skipped;
+                        const isRecommended = !done && firstUndone?.id === lesson.id;
+                        const needsReview = lesson.conceptIds.some(
+                          (cid) => snapshot.concepts[cid]?.recommendedReview,
+                        );
+                        const isLocked = !done && !prereqDone && !isRecommended;
+                        const isSelected = selectedLessonId === lesson.id;
+                        const offset = NODE_OFFSETS[idx % NODE_OFFSETS.length];
 
-                      const nodeStateLabel = done
-                        ? 'Done'
-                        : needsReview
-                          ? 'Review'
-                          : isRecommended
-                            ? 'Next'
-                            : isLocked
-                              ? `Requires Lesson ${idx}`
-                              : 'Ready';
+                        const nodeColorClass = done
+                          ? 'bg-[#FFE89E] border-[#EAC760] border-b-[#D5AE3C] text-[#5C3D00]'
+                          : needsReview
+                            ? 'bg-[#FFDCC9] border-[#F2B696] border-b-[#E09973] text-[#9E3F1A]'
+                            : isRecommended
+                              ? 'bg-[#2558E5] border-[#1D49C4] border-b-[#153796] text-white'
+                              : isLocked
+                                ? 'bg-[#F4EDE0] border-[#E2D7C6] border-b-[#D1C2AC] text-[#8A7F74]'
+                                : 'bg-[#CBE8FF] border-[#9ED0F7] border-b-[#78BCEF] text-[#165482]';
 
-                      return (
-                        <div key={lesson.id} className="relative">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedLessonId((cur) =>
-                                cur === lesson.id ? null : lesson.id,
-                              )
-                            }
-                            aria-expanded={isSelected}
-                            className={`w-full flex items-center justify-between gap-4 p-4 rounded-[18px] border text-left transition-colors min-h-[72px] ${
-                              isSelected
-                                ? 'bg-white border-[#2558E5] shadow-[0_4px_12px_rgba(37,88,229,0.08)]'
-                                : 'bg-white border-[#E6EAF0] hover:border-[#8491A6]'
-                            }`}
+                        const nodeRingClass = isRecommended
+                          ? 'ring-[7px] ring-[#EAF0FF]'
+                          : isSelected
+                            ? 'ring-[6px] ring-[#ECF6FF]'
+                            : '';
+
+                        return (
+                          <div
+                            key={lesson.id}
+                            className="relative flex flex-col items-center w-full"
                           >
-                            <div className="flex items-center gap-4 min-w-0">
-                              <div
-                                className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 font-semibold text-sm ${
-                                  done
-                                    ? 'bg-[#BDEFD9] text-[#115E42]'
-                                    : needsReview
-                                      ? 'bg-[#FFF8D6] text-[#5C4400]'
-                                      : isRecommended
-                                        ? 'bg-[#2558E5] text-white ring-4 ring-[#EAF0FF]'
-                                        : isLocked
-                                          ? 'bg-[#F3F6FA] text-[#667085]'
-                                          : 'bg-white border-2 border-[#2558E5] text-[#1D49C4]'
-                                }`}
-                              >
-                                {done ? (
-                                  <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                                ) : needsReview ? (
-                                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                                ) : isRecommended ? (
-                                  <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                                ) : isLocked ? (
-                                  <Lock className="w-4 h-4" aria-hidden="true" />
-                                ) : (
-                                  <Circle className="w-4 h-4" aria-hidden="true" />
-                                )}
-                              </div>
-
-                              <div className="min-w-0">
-                                <div className="text-sm font-semibold text-[#172033] truncate">
-                                  {lesson.order}. {lesson.title}
-                                </div>
-                                <div className="text-xs text-[#667085] mt-0.5 tabular-nums truncate">
-                                  ~{lesson.estimatedMinutes} min · {lesson.modes.join(', ')}
-                                </div>
-                              </div>
-                            </div>
-
-                            <span
-                              className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
-                                done
-                                  ? 'bg-[#E8F9F1] text-[#115E42]'
-                                  : needsReview
-                                    ? 'bg-[#FFF8D6] text-[#5C4400]'
-                                    : isRecommended
-                                      ? 'bg-[#EAF0FF] text-[#1D49C4]'
-                                      : isLocked
-                                        ? 'bg-[#F3F6FA] text-[#667085]'
-                                        : 'bg-[#F8FAFC] text-[#1D49C4]'
-                              }`}
+                            <div
+                              className="relative flex flex-col items-center"
+                              style={{ transform: `translateX(${offset}px)` }}
                             >
-                              {nodeStateLabel}
-                            </span>
-                          </button>
+                              {isRecommended && !isSelected && (
+                                <div className="mb-2 animate-cantoon-float">
+                                  <div className="relative px-3 py-1 rounded-[12px] bg-white border-[1.5px] border-[#EAE1D3] border-b-[2px] border-b-[#DDD0BD] text-[#2558E5] text-[11px] font-extrabold whitespace-nowrap">
+                                    Up next
+                                    <span
+                                      aria-hidden="true"
+                                      className="block absolute left-1/2 -translate-x-1/2 -bottom-[5px] w-2 h-2 bg-white border-r-[1.5px] border-b-[1.5px] border-[#EAE1D3] rotate-45"
+                                    />
+                                  </div>
+                                </div>
+                              )}
 
-                          {isSelected && (
-                            <div className="mt-2 ml-4 sm:ml-14 p-4 rounded-[16px] bg-[#F3F6FA] border border-[#E6EAF0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                              <div className="space-y-1">
-                                <p className="text-sm text-[#475467]">{lesson.subtitle}</p>
-                                <p className="text-xs text-[#667085]">
-                                  Concepts: {lesson.conceptIds.join(', ')}
-                                </p>
-                              </div>
+                              {/* Squircle Stepping Stone */}
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setRoute({
-                                    view: 'lesson',
-                                    lessonId: lesson.id,
-                                    returnTab: 'learn',
-                                  })
+                                  setSelectedLessonId((cur) =>
+                                    cur === lesson.id ? null : lesson.id,
+                                  )
                                 }
-                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] text-white text-xs font-semibold whitespace-nowrap min-h-[42px] shrink-0"
+                                aria-expanded={isSelected}
+                                aria-label={`Lesson ${lesson.order}: ${lesson.title}${done ? ', completed' : isRecommended ? ', recommended next' : isLocked ? ', locked' : ''}`}
+                                className={`duo-path-node w-[72px] h-[68px] rounded-[24px] border-[1.5px] border-b-[5px] flex items-center justify-center cursor-pointer ${nodeColorClass} ${nodeRingClass}`}
                               >
-                                <span>{done ? 'Review lesson' : 'Start lesson'}</span>
-                                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                {done ? (
+                                  <Check className="w-7 h-7 stroke-[3]" aria-hidden="true" />
+                                ) : needsReview ? (
+                                  <RotateCcw className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
+                                ) : isRecommended ? (
+                                  <Play className="w-6 h-6 fill-current ml-0.5" aria-hidden="true" />
+                                ) : isLocked ? (
+                                  <Lock className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
+                                ) : (
+                                  <span className="font-display text-xl font-semibold tabular-nums">
+                                    {lesson.order}
+                                  </span>
+                                )}
                               </button>
+
+                              <span className="mt-2 px-2.5 py-0.5 rounded-full bg-[#FCF7EE]/95 text-[12px] font-bold text-[#2B2623] text-center max-w-[175px] leading-tight">
+                                {lesson.order}. {lesson.title}
+                              </span>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
+
+                            {/* Warm Popover Card */}
+                            {isSelected && (
+                              <div
+                                className={`mt-4 w-full max-w-[340px] rounded-[22px] p-5 border-[1.5px] border-b-[4px] animate-cantoon-pop space-y-3 z-10 ${
+                                  done
+                                    ? 'bg-[#FFF8DC] border-[#F2D377] border-b-[#DFBA4D] text-[#745000]'
+                                    : 'bg-white border-[#9ED0F7] border-b-[#78BCEF] text-[#2B2623]'
+                                }`}
+                              >
+                                <div>
+                                  <div className="text-[11px] font-bold opacity-80 tabular-nums">
+                                    Lesson {lesson.order} · ~{lesson.estimatedMinutes} min
+                                  </div>
+                                  <h3 className="font-display text-lg font-semibold mt-0.5">
+                                    {lesson.title}
+                                  </h3>
+                                  <p className="text-sm font-semibold text-[#5C554E] mt-1 leading-snug">
+                                    {lesson.subtitle}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRoute({
+                                      view: 'lesson',
+                                      lessonId: lesson.id,
+                                      returnTab: 'learn',
+                                    })
+                                  }
+                                  className="cantoon-btn-primary w-full py-2.5 px-5 text-sm inline-flex items-center justify-center gap-2 min-h-[44px]"
+                                >
+                                  <span>{done ? 'Review lesson' : 'Start lesson'}</span>
+                                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 ) : (
-                  <div className="rounded-[18px] border border-dashed border-[#CBD5E1] bg-white p-5 text-sm text-[#667085]">
-                    Unit 2 lessons are coming soon once Python Unit 1 is mastered.
+                  <div className="rounded-[24px] border-[1.5px] border-dashed border-[#DDD0BD] bg-white/80 p-6 flex items-center gap-4">
+                    <PipMascot mood="think" size={68} decorative />
+                    <div>
+                      <div className="font-display text-lg font-semibold text-[#2B2623]">Unit 2 unlocks next</div>
+                      <p className="text-sm font-semibold text-[#766D64]">
+                        Finish Python Unit 1 first — new lessons are coming right after.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {isUnit1 && (
+                  <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-xl font-semibold text-[#2B2623]">
+                          Unit 1 Concept Mini-Games
+                        </h3>
+                        <p className="text-xs font-semibold text-[#766D64]">
+                          A dedicated interactive game for every single concept in Unit 1.
+                        </p>
+                      </div>
+                    </div>
+                    <GameCardGrid returnTab="learn" compact />
                   </div>
                 )}
               </section>
@@ -289,22 +316,21 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
           })}
         </div>
       ) : (
-        /* Explore Tracks Catalogue (Adapted cleanly from Reference Card Grammar) */
+        /* Explore Tracks Catalogue */
         <div className="space-y-8">
-          <p className="text-xs text-[#667085]">
-            Suggested progression, not a ranking of language difficulty. Pick the route that fits your goal.
+          <p className="text-sm font-semibold text-[#766D64]">
+            Suggested progression, not a ranking of difficulty. Pick the route that fits your goal.
           </p>
 
-          {/* Browse by language horizontal strip */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-[#172033]">Browse by language</h2>
+              <h2 className="font-display text-xl font-semibold text-[#2B2623]">Browse by language</h2>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => scrollStrip(-1)}
                   aria-label="Scroll languages left"
-                  className="w-8 h-8 rounded-full border border-[#E6EAF0] bg-white hover:bg-[#F3F6FA] flex items-center justify-center text-[#475467]"
+                  className="cantoon-btn-soft w-9 h-9 flex items-center justify-center rounded-full"
                 >
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -312,61 +338,51 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                   type="button"
                   onClick={() => scrollStrip(1)}
                   aria-label="Scroll languages right"
-                  className="w-8 h-8 rounded-full border border-[#E6EAF0] bg-white hover:bg-[#F3F6FA] flex items-center justify-center text-[#475467]"
+                  className="cantoon-btn-soft w-9 h-9 flex items-center justify-center rounded-full"
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div
-              ref={stripRef}
-              className="flex gap-3 overflow-x-auto no-scrollbar pb-1"
-            >
+            <div ref={stripRef} className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
               {TRACKS.map((track) => {
                 const statusWord =
-                  track.status === 'available'
-                    ? 'Ready'
-                    : track.status === 'preview'
-                      ? 'Preview'
-                      : 'Soon';
+                  track.status === 'available' ? 'Ready' : track.status === 'preview' ? 'Preview' : 'Soon';
                 const statusColor =
                   track.status === 'available'
-                    ? 'text-[#146C4B]'
+                    ? 'text-[#176642]'
                     : track.status === 'preview'
-                      ? 'text-[#7A5900]'
-                      : 'text-[#667085]';
+                      ? 'text-[#9A6700]'
+                      : 'text-[#766D64]';
                 return (
                   <button
                     key={track.id}
                     type="button"
                     onClick={() => {
-                      if (track.status === 'available') {
-                        setSubTab('path');
-                      }
+                      if (track.status === 'available') setSubTab('path');
                     }}
-                    className={`min-w-[104px] px-3 py-4 rounded-[16px] border bg-white flex flex-col items-center gap-2 shrink-0 transition-colors ${
+                    className={`min-w-[110px] px-3 py-4 rounded-[20px] border-[1.5px] border-b-[3px] bg-white flex flex-col items-center gap-2 shrink-0 transition-all active:translate-y-[1px] ${
                       track.status === 'available'
-                        ? 'border-[#2558E5] hover:bg-[#EAF0FF]'
-                        : 'border-[#E6EAF0] hover:border-[#8491A6]'
+                        ? 'border-[#8CD9B2] border-b-[#69C598] hover:bg-[#EAF9F1]'
+                        : 'border-[#EAE1D3] border-b-[#DDD0BD] hover:bg-[#FCF7EE]'
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-[12px] bg-[#F3F6FA] flex items-center justify-center text-[#172033]">
+                    <div className="w-10 h-10 rounded-[13px] bg-[#FCF7EE] border border-[#EAE1D3] flex items-center justify-center text-[#2B2623]">
                       <TrackIcon languageKey={track.languageKey} className="w-5 h-5" />
                     </div>
-                    <span className="text-xs font-semibold text-[#172033] whitespace-nowrap">
+                    <span className="text-xs font-extrabold text-[#2B2623] whitespace-nowrap">
                       {track.languageLabel}
                     </span>
-                    <span className={`text-[11px] font-medium ${statusColor}`}>{statusWord}</span>
+                    <span className={`text-[11px] font-bold ${statusColor}`}>{statusWord}</span>
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* Browse by goal 4-col outlined cards */}
           <section className="space-y-3">
-            <h2 className="text-base font-semibold text-[#172033]">Browse by goal</h2>
+            <h2 className="font-display text-xl font-semibold text-[#2B2623]">Browse by goal</h2>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               {GOAL_FILTERS.map((g) => {
                 const Icon = g.icon;
@@ -377,10 +393,10 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                     type="button"
                     onClick={() => setGoalFilter(g.id)}
                     aria-pressed={active}
-                    className={`px-3 py-3 rounded-[14px] border flex items-center justify-center gap-2 text-xs font-semibold transition-colors min-h-[48px] ${
+                    className={`px-3 py-3 rounded-[16px] border-[1.5px] border-b-[3px] flex items-center justify-center gap-2 text-xs font-bold transition-all min-h-[46px] active:translate-y-[1px] ${
                       active
-                        ? 'bg-[#EAF0FF] border-[#2558E5] text-[#1D49C4] ring-1 ring-[#2558E5]'
-                        : 'bg-white border-[#E6EAF0] text-[#475467] hover:border-[#8491A6]'
+                        ? 'bg-[#ECF6FF] border-[#9ED0F7] border-b-[#78BCEF] text-[#165482]'
+                        : 'bg-white border-[#EAE1D3] border-b-[#DDD0BD] text-[#5C554E] hover:bg-[#FCF7EE]'
                     }`}
                   >
                     {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
@@ -391,57 +407,53 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
             </div>
           </section>
 
-          {/* Color-Capped Track Cards */}
           <section className="space-y-3">
-            <h2 className="text-base font-semibold text-[#172033]">
+            <h2 className="font-display text-xl font-semibold text-[#2B2623]">
               {goalFilter === 'all' ? 'Recommended tracks' : 'Matching tracks'}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredTracks.map((track) => {
                 const capClass =
                   track.capTone === 'primary-soft'
-                    ? 'bg-[#EAF0FF] text-[#1D49C4]'
+                    ? 'bg-[#ECF6FF] text-[#165482]'
                     : track.capTone === 'mint'
-                      ? 'bg-[#BDEFD9] text-[#115E42]'
+                      ? 'bg-[#EAF9F1] text-[#176642]'
                       : track.capTone === 'lemon'
-                        ? 'bg-[#FFE16B] text-[#5C4400]'
-                        : 'bg-[#FFF1EE] text-[#A6361F]';
+                        ? 'bg-[#FFF8DC] text-[#745000]'
+                        : 'bg-[#FFF1E8] text-[#9E3F1A]';
 
                 return (
-                  <article
-                    key={track.id}
-                    className="rounded-[20px] border border-[#E6EAF0] bg-white overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(23,32,51,0.04)]"
-                  >
+                  <article key={track.id} className="cantoon-card overflow-hidden flex flex-col">
                     <div className={`h-24 flex items-center justify-center ${capClass}`}>
                       <TrackIcon languageKey={track.languageKey} className="w-9 h-9" />
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between gap-4">
                       <div>
-                        <p className="text-[11px] font-semibold text-[#667085]">{track.shortMeta}</p>
-                        <h3 className="mt-1 text-base font-bold text-[#172033]">{track.title}</h3>
-                        <p className="mt-1.5 text-xs text-[#667085]">
+                        <p className="text-[11px] font-bold text-[#766D64]">{track.shortMeta}</p>
+                        <h3 className="font-display mt-1 text-lg font-semibold text-[#2B2623]">{track.title}</h3>
+                        <p className="mt-1.5 text-xs font-semibold text-[#766D64]">
                           {track.coreTopics.join(' · ')}
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-[#E6EAF0] flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#475467]">
+                      <div className="pt-3 border-t border-[#EAE1D3] flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#5C554E]">
                           {track.conceptCountLabel}
                         </span>
                         {track.status === 'available' ? (
                           <button
                             type="button"
                             onClick={() => setSubTab('path')}
-                            className="px-2.5 py-1 rounded-full bg-[#E8F9F1] text-[#115E42] text-xs font-semibold hover:bg-[#BDEFD9] transition-colors"
+                            className="cantoon-btn-mint px-3 py-1.5 text-xs"
                           >
-                            Open track
+                            Open
                           </button>
                         ) : track.status === 'preview' ? (
-                          <span className="px-2.5 py-1 rounded-full bg-[#FFF8D6] text-[#5C4400] text-xs font-semibold">
+                          <span className="px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#F2D377] text-[#745000] text-xs font-bold">
                             Preview
                           </span>
                         ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-[#F3F6FA] text-[#667085] text-xs font-semibold">
+                          <span className="px-2.5 py-1 rounded-full bg-[#F4EDE0] border border-[#E2D7C6] text-[#766D64] text-xs font-bold">
                             Coming soon
                           </span>
                         )}
@@ -453,13 +465,15 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
             </div>
           </section>
 
-          {/* High-Contrast Placement Banner Card */}
-          <section className="rounded-[20px] bg-[#2558E5] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div>
-              <h2 className="text-xl font-bold tracking-[-0.01em]">Already know some code?</h2>
-              <p className="mt-1 text-sm text-[#EAF0FF]">
-                Take an optional 3-minute check to jump straight to your real starting unit.
-              </p>
+          <section className="rounded-[26px] bg-[#ECF6FF] border-[1.5px] border-b-[4px] border-[#9ED0F7] border-b-[#78BCEF] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <PipMascot mood="code" size={68} ring decorative className="hidden sm:inline-flex" />
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-[#165482]">Already know some code?</h2>
+                <p className="mt-1 text-sm font-semibold text-[#3C5870]">
+                  Take an optional 3-minute check to jump straight to your real starting unit.
+                </p>
+              </div>
             </div>
             <button
               type="button"
@@ -471,7 +485,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                   returnTab: 'learn',
                 })
               }
-              className="px-5 py-3 rounded-full bg-white text-[#1D49C4] hover:bg-[#EAF0FF] text-sm font-semibold whitespace-nowrap min-h-[44px] shrink-0"
+              className="cantoon-btn-primary px-6 py-3 text-sm whitespace-nowrap min-h-[46px] shrink-0"
             >
               Start placement check
             </button>

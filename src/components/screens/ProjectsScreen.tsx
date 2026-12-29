@@ -2,19 +2,21 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
-  CheckCircle2,
+  Check,
   ChevronDown,
   ChevronRight,
   Lock,
+  Rocket,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { PROJECTS, getProjectById } from '../../data/curriculum.ts';
 import { previewExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { ExecutionResult } from '../../types/cantoon.ts';
-import { VerificationBadge } from '../shared/Primitives.tsx';
+import { PipMascot, PipSpeechBubble, VerificationBadge } from '../shared/Primitives.tsx';
 import { CodeEditor } from '../lesson/CodeEditor.tsx';
 import { FeedbackPanel, OutputPanel } from '../lesson/LessonPanels.tsx';
+import { GameCardGrid } from '../games/GameCardGrid.tsx';
 
 export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   initialProjectId = null,
@@ -80,12 +82,12 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
             <button
               type="button"
               onClick={() => setActiveProjectId(null)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-sm font-semibold text-[#475467] hover:bg-white border border-transparent hover:border-[#E6EAF0]"
+              className="cantoon-btn-soft inline-flex items-center gap-1.5 px-3.5 py-2 text-xs min-h-[40px]"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>All projects</span>
             </button>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+            <h1 className="font-display text-2xl sm:text-[26px] font-semibold text-[#2B2623]">
               {activeProject.title}
             </h1>
           </div>
@@ -103,7 +105,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
         <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
           {/* Left: Milestone Accordion */}
           <div className="space-y-3">
-            <p className="text-sm text-[#475467] leading-relaxed">{activeProject.subtitle}</p>
+            <p className="text-sm font-semibold text-[#5C554E] leading-relaxed">{activeProject.subtitle}</p>
 
             {activeProject.milestones.map((m) => {
               const r = snapshot.projects[`${activeProject.id}:${m.id}`];
@@ -113,8 +115,10 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
               return (
                 <div
                   key={m.id}
-                  className={`rounded-[16px] border bg-white overflow-hidden ${
-                    isOpen ? 'border-[#2558E5]' : 'border-[#E6EAF0]'
+                  className={`rounded-[20px] border-[1.5px] border-b-[3px] bg-white overflow-hidden ${
+                    isOpen
+                      ? 'border-[#9ED0F7] border-b-[#78BCEF]'
+                      : 'border-[#EAE1D3] border-b-[#DDD0BD]'
                   }`}
                 >
                   <button
@@ -123,43 +127,43 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
                     aria-expanded={isOpen}
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                        className={`w-8 h-8 rounded-[11px] text-xs font-extrabold flex items-center justify-center shrink-0 border ${
                           mVerified
-                            ? 'bg-[#BDEFD9] text-[#115E42]'
+                            ? 'bg-[#FFE89E] border-[#EAC760] text-[#5C3D00]'
                             : isOpen
-                              ? 'bg-[#2558E5] text-white'
-                              : 'bg-[#F3F6FA] text-[#475467]'
+                              ? 'bg-[#ECF6FF] border-[#9ED0F7] text-[#165482]'
+                              : 'bg-[#FCF7EE] border-[#EAE1D3] text-[#5C554E]'
                         }`}
                       >
-                        {mVerified ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : m.label}
+                        {mVerified ? <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" /> : m.label}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#172033] truncate">
+                        <div className="font-display text-base font-semibold text-[#2B2623] truncate">
                           {m.title}
                         </div>
-                        <div className="text-[11px] text-[#667085]">{m.scaffoldingLevel}</div>
+                        <div className="text-[11px] font-semibold text-[#766D64]">{m.scaffoldingLevel}</div>
                       </div>
                     </div>
                     {isOpen ? (
-                      <ChevronDown className="w-4 h-4 text-[#667085]" aria-hidden="true" />
+                      <ChevronDown className="w-4 h-4 text-[#766D64]" aria-hidden="true" />
                     ) : (
-                      <ChevronRight className="w-4 h-4 text-[#667085]" aria-hidden="true" />
+                      <ChevronRight className="w-4 h-4 text-[#766D64]" aria-hidden="true" />
                     )}
                   </button>
 
                   {isOpen && (
-                    <div className="px-4 pb-4 pt-2 border-t border-[#E6EAF0] space-y-3 text-sm text-[#475467]">
-                      <p className="leading-relaxed">{m.prompt}</p>
-                      <div className="rounded-[12px] bg-[#FFF8D6] px-3 py-2 text-xs text-[#5C4400]">
+                    <div className="px-4 pb-4 pt-3 border-t border-[#EAE1D3] space-y-3 text-sm text-[#5C554E]">
+                      <p className="font-semibold leading-relaxed">{m.prompt}</p>
+                      <div className="rounded-[14px] bg-[#FFF8DC] border border-[#F2D377] px-3.5 py-2.5 text-xs font-semibold text-[#745000]">
                         <strong>Hint:</strong> {m.hint}
                       </div>
                       {m.hiddenTests.length > 0 && (
-                        <div className="flex items-center gap-2 text-xs text-[#667085]">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#766D64]">
                           <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>
-                            Also checked against {m.hiddenTests.length} hidden variant
+                            Also checked against {m.hiddenTests.length} hidden test
                             {m.hiddenTests.length === 1 ? '' : 's'} to prevent hardcoded output.
                           </span>
                         </div>
@@ -174,7 +178,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
               <button
                 type="button"
                 onClick={toggleExplored}
-                className="w-full py-2.5 px-4 rounded-[12px] border border-[#E6EAF0] bg-white hover:bg-[#F3F6FA] text-xs font-semibold text-[#475467] inline-flex items-center justify-center gap-2"
+                className="cantoon-btn-soft w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-2"
               >
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -186,7 +190,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
             )}
           </div>
 
-          {/* Right: Editor & Verification Console */}
+          {/* Right: Crisp Editor & Verification Console */}
           <div className="space-y-4 min-w-0">
             <CodeEditor
               filename={`${activeProject.id}_${milestone.id}.py`}
@@ -219,7 +223,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
               result={result}
               passedMessage={
                 milestone.hiddenTests.length > 0
-                  ? `${milestone.label} verified — all visible and hidden test variants passed.`
+                  ? `${milestone.label} verified — all visible and hidden variants passed.`
                   : `${milestone.label} passed all visible checks.`
               }
               onContinue={
@@ -236,16 +240,19 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   }
 
   return (
-    <div className="max-w-[920px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10 space-y-6">
-      <div>
-        <h1 className="text-[26px] font-bold tracking-[-0.015em] text-[#172033]">Projects</h1>
-        <p className="mt-1 text-sm text-[#667085]">
-          Apply concepts in real mini-builds where scaffolding fades milestone by milestone.
-        </p>
+    <div className="max-w-[920px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <PipMascot mood="code" size={78} ring />
+        <div>
+          <h1 className="font-display text-[28px] sm:text-[32px] font-semibold text-[#2B2623]">Projects</h1>
+          <PipSpeechBubble direction="left" tone="white" className="mt-1.5 inline-block">
+            Apply concepts in real mini-builds as scaffolding gently fades.
+          </PipSpeechBubble>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {PROJECTS.map((proj) => {
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {PROJECTS.map((proj, pIdx) => {
           const verifiedCount = proj.milestones.filter((m) => {
             const r = snapshot.projects[`${proj.id}:${m.id}`];
             return m.hiddenTests.length > 0 ? r?.visiblePassed && r?.hiddenPassed : r?.visiblePassed;
@@ -259,39 +266,54 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
             : anyExplored && verifiedCount === 0
               ? 'unverified-exploration'
               : 'in-progress';
+          const capTone = pIdx === 0 ? 'bg-[#ECF6FF] text-[#165482]' : 'bg-[#FFF1E8] text-[#9E3F1A]';
 
           return (
-            <article key={proj.id} className="cantoon-card p-6 flex flex-col justify-between gap-5">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-[#667085]">
+            <article key={proj.id} className="cantoon-card overflow-hidden flex flex-col justify-between">
+              <div className={`h-24 px-6 flex items-center justify-between ${capTone}`}>
+                <Rocket className="w-9 h-9" aria-hidden="true" />
+                <VerificationBadge status={badgeStatus} />
+              </div>
+              <div className="p-6 flex-1 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-[#766D64]">
                     {proj.difficultyLabel} · {proj.durationRange}
                   </span>
-                  <VerificationBadge status={badgeStatus} />
+                  <h2 className="font-display text-2xl font-semibold text-[#2B2623]">{proj.title}</h2>
+                  <p className="text-sm font-semibold text-[#5C554E] leading-relaxed">{proj.subtitle}</p>
+                  <div className="text-xs font-bold text-[#176642] tabular-nums pt-1">
+                    {verifiedCount} / {proj.milestones.length} milestones verified
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-lg font-bold text-[#172033]">{proj.title}</h2>
-                  <p className="mt-1.5 text-sm text-[#475467] leading-relaxed">{proj.subtitle}</p>
-                </div>
-                <div className="text-xs text-[#667085] tabular-nums">
-                  {verifiedCount} / {proj.milestones.length} milestones verified
-                </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveProjectId(proj.id);
-                  setActiveMilestoneId(proj.milestones[0].id);
-                }}
-                className="w-full py-2.5 px-4 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] text-white text-sm font-semibold min-h-[44px]"
-              >
-                {verifiedCount > 0 ? 'Continue project' : 'Open project'}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveProjectId(proj.id);
+                    setActiveMilestoneId(proj.milestones[0].id);
+                  }}
+                  className="cantoon-btn-primary w-full py-3 px-5 text-sm min-h-[46px]"
+                >
+                  {verifiedCount > 0 ? 'Continue project' : 'Open project'}
+                </button>
+              </div>
             </article>
           );
         })}
       </div>
+
+      {/* Specialized Mini-Game for Every Unit 1 Concept */}
+      <section className="space-y-3 pt-4 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+        <div>
+          <h2 className="font-display text-2xl font-semibold text-[#2B2623]">
+            Unit 1 Concept Mini-Games
+          </h2>
+          <p className="text-sm font-semibold text-[#766D64]">
+            Play a specialized interactive game designed specifically for each concept — from labeled memory boxes to mystery functions.
+          </p>
+        </div>
+        <GameCardGrid returnTab="projects" />
+      </section>
     </div>
   );
 };

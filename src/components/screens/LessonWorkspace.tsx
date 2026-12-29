@@ -14,7 +14,7 @@ import { previewExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { hintCreditMultiplierForMaxTier } from '../../engine/mastery.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { ExecutionResult, HintItem, NavTab } from '../../types/cantoon.ts';
-import { ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
+import { PipMascot, PipSpeechBubble, ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import { CodeEditor } from '../lesson/CodeEditor.tsx';
 import { CodePuzzle } from '../lesson/CodePuzzle.tsx';
 import { FeedbackPanel, HintDrawer, OutputPanel, RefresherCard } from '../lesson/LessonPanels.tsx';
@@ -49,7 +49,6 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const [stepIdx, setStepIdx] = useState(0);
   const [completedSummary, setCompletedSummary] = useState(false);
 
-  // Per-step state
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [discoverAlt, setDiscoverAlt] = useState(false);
   const [placedTokenIds, setPlacedTokenIds] = useState<string[]>([]);
@@ -74,7 +73,6 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
   const step = lesson?.steps[stepIdx];
 
-  // Reset per-step state whenever step changes or alt variant toggles
   useEffect(() => {
     if (!step) return;
     setSelectedOption(null);
@@ -98,7 +96,6 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     setCodeValue(initialStarter);
   }, [step?.id, useAltVariant]);
 
-  // Esc closes help modal
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -150,13 +147,14 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
   if (!lesson || !step) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-6">
+      <div className="min-h-screen flex items-center justify-center p-6">
         <div className="cantoon-card p-6 text-center space-y-3">
-          <p className="text-sm text-[#475467]">Lesson not found.</p>
+          <PipMascot mood="think" size={76} className="mx-auto" />
+          <p className="text-sm font-semibold text-[#5C554E]">Lesson not found.</p>
           <button
             type="button"
             onClick={() => setRoute({ view: 'app', tab: returnTab })}
-            className="px-4 py-2 rounded-[10px] bg-[#2558E5] text-white text-sm font-semibold"
+            className="cantoon-btn-primary px-5 py-2.5 text-sm"
           >
             Go back
           </button>
@@ -189,10 +187,10 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     if (multiplier === 0) {
       setMasteryNote('Solution viewed — 0× mastery credit; review scheduled tomorrow.');
     } else if (step.isProduceStep && multiplier === 1) {
-      const cap = updated.state === 'mastered' ? 'Mastered!' : `${updated.producePasses} / 2 Produce checks toward Mastered`;
+      const cap = updated.state === 'mastered' ? 'Mastered' : `${updated.producePasses} / 2 Produce checks toward Mastered`;
       setMasteryNote(`Passed unassisted · ${cap}`);
     } else {
-      setMasteryNote(`Credit ${multiplier}× · Mastery state: ${updated.state.replace('-', ' ')}`);
+      setMasteryNote(`Credit ${multiplier}× · State: ${updated.state.replace('-', ' ')}`);
     }
     setStepPassed(true);
   };
@@ -273,7 +271,6 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     }
 
     if (result.kind === 'ok') {
-      // Debug steps also require answering the brief "why it broke" check
       if (step.whyCheck && whyChoice !== step.whyCheck.correctOptionId) {
         return;
       }
@@ -321,35 +318,58 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
   if (completedSummary) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-[520px] cantoon-card p-6 sm:p-8 text-center space-y-6">
-          <div className="w-14 h-14 mx-auto rounded-full bg-[#BDEFD9] text-[#115E42] flex items-center justify-center">
-            <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
+      <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-[520px] cantoon-card p-7 sm:p-9 text-center space-y-6 animate-cantoon-pop">
+          <div className="mx-auto w-fit rounded-[28px] bg-[#EAF9F1] border-[1.5px] border-[#8CD9B2] p-3">
+            <PipMascot mood="celebrate" size={112} decorative className="animate-cantoon-float" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-[#146C4B]">Lesson complete</p>
-            <h1 className="mt-1 text-[28px] font-bold tracking-[-0.02em] text-[#172033]">
+          <div className="space-y-2">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FFE89E] text-[#745000] text-xs font-bold">
+              Lesson complete
+            </span>
+            <h1 className="font-display text-[28px] sm:text-[32px] font-semibold text-[#2B2623]">
               {lesson.title}
             </h1>
-            <p className="mt-2 text-sm text-[#475467] leading-relaxed">
-              Your progress and scheduled reviews are updated. Unassisted Write and Debug passes move concepts toward Mastered after a 24-hour check.
+            <p className="text-sm font-semibold text-[#5C554E] leading-relaxed max-w-[40ch] mx-auto">
+              Your mastery map and spaced reviews are updated. Unassisted Write and Debug passes move concepts toward Mastered after a 24-hour check.
             </p>
           </div>
 
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-[16px] bg-[#FFF8DC] border border-[#F2D377] p-3">
+              <div className="font-display text-lg font-semibold text-[#745000] tabular-nums">
+                {lesson.steps.length}
+              </div>
+              <div className="text-[11px] font-bold text-[#745000]/80">Steps</div>
+            </div>
+            <div className="rounded-[16px] bg-[#ECF6FF] border border-[#9ED0F7] p-3">
+              <div className="font-display text-lg font-semibold text-[#165482] tabular-nums">
+                ~{lesson.estimatedMinutes}m
+              </div>
+              <div className="text-[11px] font-bold text-[#165482]/80">Time</div>
+            </div>
+            <div className="rounded-[16px] bg-[#EAF9F1] border border-[#8CD9B2] p-3">
+              <div className="font-display text-lg font-semibold text-[#176642]">
+                Saved
+              </div>
+              <div className="text-[11px] font-bold text-[#176642]/80">Reviews set</div>
+            </div>
+          </div>
+
           {!user && (
-            <div className="rounded-[14px] bg-[#EAF0FF] border border-[#C7D7FE] p-4 text-left space-y-2.5">
-              <p className="text-sm font-semibold text-[#1D49C4]">
+            <div className="rounded-[18px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] p-4 text-left space-y-2.5">
+              <p className="font-display text-base font-semibold text-[#165482]">
                 Keep this progress across devices
               </p>
-              <p className="text-xs text-[#475467]">
-                Optional: sign in with Google to save your mastery map and history to your account.
+              <p className="text-xs font-semibold text-[#5C554E]">
+                Optional: sign in to your Cantoon account to save your mastery map and history.
               </p>
               <button
                 type="button"
-                onClick={() => void signIn()}
-                className="px-4 py-2 rounded-[10px] bg-[#2558E5] text-white text-xs font-semibold hover:bg-[#1D49C4]"
+                onClick={() => signIn()}
+                className="cantoon-btn-primary px-4 py-2 text-xs"
               >
-                Sign in with Google
+                Sign in to save
               </button>
             </div>
           )}
@@ -357,7 +377,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
           <button
             type="button"
             onClick={() => setRoute({ view: 'app', tab: returnTab })}
-            className="w-full py-3 px-6 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] text-white text-sm font-semibold min-h-[46px]"
+            className="cantoon-btn-mint w-full py-3.5 px-6 text-[15px] min-h-[48px]"
           >
             Continue
           </button>
@@ -372,34 +392,34 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const errorLine = execResult?.kind === 'syntax-error' ? execResult.line : null;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-      {/* Focused Lesson Header */}
-      <header className="h-14 sm:h-16 px-3 sm:px-6 bg-white border-b border-[#E6EAF0] flex items-center justify-between gap-3 sticky top-0 z-30">
+    <div className="min-h-screen flex flex-col">
+      {/* Focused Warm Lesson Header */}
+      <header className="h-14 sm:h-16 px-3 sm:px-6 bg-[#FFFDF9] border-b-[1.5px] border-[#EAE1D3] flex items-center justify-between gap-3 sticky top-0 z-30">
         <button
           type="button"
           onClick={() => {
             markLessonStep(lesson.id, stepIdx, false, 0.2);
             setRoute({ view: 'app', tab: returnTab });
           }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[10px] text-xs sm:text-sm font-semibold text-[#475467] hover:bg-[#F3F6FA] min-h-[40px] whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[12px] text-xs sm:text-sm font-bold text-[#5C554E] hover:bg-[#F4EDE0] min-h-[40px] whitespace-nowrap"
           aria-label="Save and exit lesson"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">Save & exit</span>
         </button>
 
-        <div className="flex-1 max-w-[420px] flex items-center gap-3 min-w-0">
-          <span className="hidden md:inline text-xs font-semibold text-[#667085] whitespace-nowrap truncate">
+        <div className="flex-1 max-w-[440px] flex items-center gap-3 min-w-0">
+          <span className="hidden md:inline text-xs font-bold text-[#766D64] whitespace-nowrap truncate">
             {lesson.title}
           </span>
-          <div className="flex-1 h-2 rounded-full bg-[#E6EAF0] overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
-            <div
-              className="h-full bg-[#2558E5] rounded-full transition-all duration-200"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <span className="text-xs font-semibold text-[#475467] tabular-nums whitespace-nowrap">
-            {stepIdx + 1} / {lesson.steps.length}
+          <ProgressPill
+            percent={progressPct}
+            tone="mint"
+            label={`Lesson progress: step ${stepIdx + 1} of ${lesson.steps.length}`}
+            size="md"
+          />
+          <span className="text-xs font-bold text-[#5C554E] tabular-nums whitespace-nowrap">
+            {stepIdx + 1}/{lesson.steps.length}
           </span>
         </div>
 
@@ -407,7 +427,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
           type="button"
           onClick={() => setShowHelpModal(true)}
           aria-label="Lesson help"
-          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[10px] text-xs font-semibold text-[#475467] hover:bg-[#F3F6FA] min-h-[40px]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[12px] text-xs font-bold text-[#5C554E] hover:bg-[#F4EDE0] min-h-[40px]"
         >
           <HelpCircle className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">Help</span>
@@ -416,8 +436,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
       {/* Mobile Segmented Switcher for Code Steps */}
       {isCodeMode && (
-        <div className="lg:hidden sticky top-14 sm:top-16 z-20 bg-white border-b border-[#E6EAF0] px-3 py-2">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#F3F6FA]" role="tablist" aria-label="Workspace view">
+        <div className="lg:hidden sticky top-14 sm:top-16 z-20 bg-[#FFFDF9] border-b-[1.5px] border-[#EAE1D3] px-3 py-2">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-[12px] bg-[#F4EDE0]" role="tablist" aria-label="Workspace view">
             {(['task', 'code', 'output'] as const).map((pane) => (
               <button
                 key={pane}
@@ -428,10 +448,10 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                   setMobilePane(pane);
                   if (pane === 'output') setOutputUnread(false);
                 }}
-                className={`py-2 rounded-[8px] text-xs font-semibold capitalize transition-colors ${
+                className={`py-2 rounded-[9px] text-xs font-bold capitalize transition-colors ${
                   mobilePane === pane
-                    ? 'bg-white text-[#172033] shadow-[0_1px_2px_rgba(23,32,51,0.06)]'
-                    : 'text-[#667085]'
+                    ? 'bg-white text-[#2B2623] border border-[#E2D7C6]'
+                    : 'text-[#766D64]'
                 }`}
               >
                 {pane}
@@ -444,39 +464,60 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
       {/* Main Workspace Content */}
       {!isCodeMode ? (
-        /* Centered Calm Brilliant-Style Focus Canvas (Hook / Discover / Predict / Arrange) */
-        <main className="flex-1 flex flex-col items-center px-4 py-8 sm:py-12">
-          <div className="w-full max-w-[660px] space-y-5">
+        <main className="flex-1 flex flex-col items-center px-4 py-8 sm:py-11">
+          <div className="w-full max-w-[660px] space-y-5 animate-cantoon-pop" key={step.id}>
+            {/* Small friendly Pip cue above non-code step */}
+            <div className="flex items-center gap-3">
+              <PipMascot
+                mood={stepPassed ? 'celebrate' : step.kind === 'discover' ? 'think' : 'wave'}
+                size={60}
+                decorative
+              />
+              <PipSpeechBubble
+                direction="left"
+                tone={stepPassed ? 'leaf' : step.mode === 'arrange' ? 'sun' : 'sky'}
+                className="text-xs sm:text-sm"
+              >
+                {stepPassed
+                  ? 'You got it! Ready for the next step?'
+                  : step.kind === 'discover'
+                    ? 'Try swapping the value to watch what happens.'
+                    : step.mode === 'arrange'
+                      ? 'Snap the lines in order from top to bottom.'
+                      : 'Take a guess — mistakes help it stick.'}
+              </PipSpeechBubble>
+            </div>
+
             <div className="cantoon-card p-6 sm:p-8 space-y-5">
               <div>
-                <p className="text-xs font-semibold text-[#2558E5]">
+                <p className="text-xs font-bold text-[#165482]">
                   Step {stepIdx + 1} · {step.kind === 'hook' ? 'Warm-up' : step.kind === 'discover' ? 'Discover' : step.mode === 'arrange' ? 'Arrange' : 'Predict'}
                 </p>
-                <h1 className="mt-1.5 text-[24px] font-bold tracking-[-0.015em] text-[#172033]">
+                <h1 className="font-display mt-1.5 text-[24px] sm:text-[26px] font-semibold text-[#2B2623]">
                   {step.title}
                 </h1>
-                <p className="mt-2 text-[15px] text-[#475467] leading-relaxed">{activePrompt}</p>
+                <p className="mt-2 text-[15px] font-semibold text-[#5C554E] leading-relaxed">{activePrompt}</p>
               </div>
 
               {/* DISCOVER Interactive Box Analogy */}
               {step.kind === 'discover' && step.discoverModel && (
                 <div className="space-y-4">
-                  <div className="rounded-[16px] bg-[#F3F6FA] border border-[#E6EAF0] p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="rounded-[20px] bg-[#FCF7EE] border-[1.5px] border-[#EAE1D3] p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
-                      <div className="rounded-[14px] bg-white border-2 border-[#2558E5] px-5 py-3 text-center">
-                        <div className="text-[11px] font-mono font-semibold text-[#1D49C4]">
+                      <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-b-[3px] border-[#9ED0F7] border-b-[#78BCEF] px-5 py-3 text-center">
+                        <div className="text-[11px] font-mono font-semibold text-[#165482]">
                           {step.discoverModel.label}
                         </div>
-                        <div className="text-2xl font-mono font-bold text-[#172033] tabular-nums">
+                        <div className="text-2xl font-mono font-bold text-[#2B2623] tabular-nums">
                           {discoverAlt ? step.discoverModel.altValue : step.discoverModel.initialValue}
                         </div>
                       </div>
-                      <ArrowRight className="w-5 h-5 text-[#667085]" aria-hidden="true" />
-                      <div className="rounded-[14px] bg-[#E8F9F1] border border-[#BDEFD9] px-5 py-3 text-center">
-                        <div className="text-[11px] font-mono font-semibold text-[#146C4B]">
+                      <ArrowRight className="w-5 h-5 text-[#766D64]" aria-hidden="true" />
+                      <div className="rounded-[16px] bg-[#EAF9F1] border-[1.5px] border-b-[3px] border-[#8CD9B2] border-b-[#69C598] px-5 py-3 text-center">
+                        <div className="text-[11px] font-mono font-semibold text-[#176642]">
                           total
                         </div>
-                        <div className="text-2xl font-mono font-bold text-[#115E42] tabular-nums">
+                        <div className="text-2xl font-mono font-bold text-[#176642] tabular-nums">
                           {Number(discoverAlt ? step.discoverModel.altValue : step.discoverModel.initialValue) * 2}
                         </div>
                       </div>
@@ -484,17 +525,17 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                     <button
                       type="button"
                       onClick={() => setDiscoverAlt((d) => !d)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[12px] border border-[#2558E5] bg-white hover:bg-[#EAF0FF] text-xs font-semibold text-[#1D49C4] whitespace-nowrap min-h-[42px]"
+                      className="cantoon-btn-butter inline-flex items-center gap-2 px-4 py-2.5 text-xs whitespace-nowrap min-h-[42px]"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Swap {step.discoverModel.label} to {discoverAlt ? step.discoverModel.initialValue : step.discoverModel.altValue}</span>
                     </button>
                   </div>
-                  <p className="text-xs text-[#667085]">{step.discoverModel.caption}</p>
+                  <p className="text-xs font-semibold text-[#766D64]">{step.discoverModel.caption}</p>
                   <button
                     type="button"
                     onClick={handleNextStep}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] text-white text-sm font-semibold min-h-[46px]"
+                    className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
                   >
                     <span>Got it, continue</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -516,12 +557,12 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                           key={opt.id}
                           type="button"
                           onClick={() => handleCheckPredictOrHook(opt.id)}
-                          className={`px-4 py-3.5 rounded-[12px] border text-left font-mono text-sm font-semibold transition-colors min-h-[52px] flex items-center justify-between gap-2 ${
+                          className={`px-4 py-3.5 rounded-[16px] border-[1.5px] border-b-[3px] text-left font-mono text-sm font-semibold transition-all min-h-[54px] flex items-center justify-between gap-2 active:translate-y-[1px] ${
                             picked
                               ? isRight
-                                ? 'bg-[#E8F9F1] border-[#146C4B] text-[#115E42]'
-                                : 'bg-[#FFF1EE] border-[#A6361F] text-[#A6361F]'
-                              : 'bg-white border-[#E6EAF0] text-[#172033] hover:border-[#2558E5] hover:bg-[#EAF0FF]'
+                                ? 'bg-[#EAF9F1] border-[#8CD9B2] border-b-[#69C598] text-[#176642]'
+                                : 'bg-[#FFF1E8] border-[#F2B696] border-b-[#E09973] text-[#9E3F1A]'
+                              : 'bg-white border-[#E2D7C6] border-b-[#D1C2AC] text-[#2B2623] hover:bg-[#ECF6FF] hover:border-[#9ED0F7]'
                           }`}
                         >
                           <span>{opt.label}</span>
@@ -533,26 +574,26 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
                   {selectedOption && (
                     <div
-                      className={`rounded-[14px] p-4 text-sm leading-relaxed space-y-2 ${
+                      className={`rounded-[18px] border-[1.5px] p-4 text-sm leading-relaxed space-y-2 animate-cantoon-pop ${
                         selectedOption === activeCorrectOptionId
-                          ? 'bg-[#E8F9F1] text-[#115E42]'
-                          : 'bg-[#FFF1EE] text-[#A6361F]'
+                          ? 'bg-[#EAF9F1] border-[#8CD9B2] text-[#176642]'
+                          : 'bg-[#FFF1E8] border-[#F2B696] text-[#9E3F1A]'
                       }`}
                     >
-                      <p className="font-semibold">
+                      <p className="font-display text-base font-semibold">
                         {selectedOption === activeCorrectOptionId ? 'Nice!' : 'Let us look closer'}
                       </p>
-                      <p>
+                      <p className="font-semibold">
                         {randomizedOptions.find((o) => o.id === selectedOption)?.feedback ?? activeExplanation}
                       </p>
                       {selectedOption === activeCorrectOptionId && masteryNote && (
-                        <p className="text-xs font-semibold text-[#146C4B]">{masteryNote}</p>
+                        <p className="text-xs font-bold text-[#1F7A52]">{masteryNote}</p>
                       )}
                       {selectedOption === activeCorrectOptionId && (
                         <button
                           type="button"
                           onClick={handleNextStep}
-                          className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#115E42] text-white text-sm font-semibold min-h-[44px]"
+                          className="cantoon-btn-mint mt-2 inline-flex items-center gap-2 px-5 py-2.5 text-sm min-h-[44px]"
                         >
                           <span>Continue</span>
                           <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -577,7 +618,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                       type="button"
                       onClick={handleCheckArrange}
                       disabled={placedTokenIds.length === 0}
-                      className="px-6 py-3 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] disabled:opacity-50 text-white text-sm font-semibold min-h-[46px]"
+                      className="cantoon-btn-primary px-6 py-3 text-sm disabled:opacity-50 min-h-[46px]"
                     >
                       Check order
                     </button>
@@ -592,12 +633,11 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
               )}
             </div>
 
-            {/* Struggle policy controls */}
             {attemptCount >= 2 && step.alternateVariant && !stepPassed && (
               <button
                 type="button"
                 onClick={() => setUseAltVariant((v) => !v)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#EAF0FF] text-[#1D49C4] text-xs font-semibold"
+                className="cantoon-btn-soft inline-flex items-center gap-2 px-4 py-2 text-xs text-[#165482]"
               >
                 <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{useAltVariant ? 'Back to original example' : 'Try a fresh example'}</span>
@@ -621,23 +661,22 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
       ) : (
         /* Desktop 2-Pane Split Workspace (Modify / Write / Debug) */
         <main className="flex-1 flex flex-col lg:flex-row min-h-0">
-          {/* Left Narrative / Task Pane */}
           <section
-            className={`${mobilePane === 'task' ? 'flex' : 'hidden'} lg:flex flex-col p-4 sm:p-6 lg:p-8 space-y-5 overflow-y-auto lg:border-r lg:border-[#E6EAF0] bg-[#F8FAFC] lg:min-w-[340px]`}
+            className={`${mobilePane === 'task' ? 'flex' : 'hidden'} lg:flex flex-col p-4 sm:p-6 lg:p-8 space-y-5 overflow-y-auto lg:border-r-[1.5px] lg:border-[#EAE1D3] lg:min-w-[340px]`}
             style={{ flexBasis: `${splitPct}%` }}
           >
             <div>
-              <p className="text-xs font-semibold text-[#2558E5]">
-                Step {stepIdx + 1} · {step.mode?.toUpperCase()}
-              </p>
-              <h1 className="mt-1.5 text-[22px] font-bold tracking-[-0.015em] text-[#172033]">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECF6FF] border border-[#9ED0F7] text-[#165482] text-[11px] font-bold capitalize">
+                Step {stepIdx + 1} · {step.mode}
+              </span>
+              <h1 className="font-display mt-2 text-[24px] font-semibold text-[#2B2623]">
                 {step.title}
               </h1>
-              <p className="mt-2 text-[15px] text-[#475467] leading-relaxed">{activePrompt}</p>
+              <p className="mt-2 text-[15px] font-semibold text-[#5C554E] leading-relaxed">{activePrompt}</p>
             </div>
 
             {step.tip && (
-              <div className="rounded-[14px] bg-[#EAF0FF] border border-[#C7D7FE] p-3.5 text-xs text-[#1D49C4] font-medium">
+              <div className="rounded-[18px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] p-3.5 text-xs font-semibold text-[#165482]">
                 {step.tip}
               </div>
             )}
@@ -646,7 +685,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
               <button
                 type="button"
                 onClick={() => setUseAltVariant((v) => !v)}
-                className="inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-full bg-white border border-[#2558E5] text-[#1D49C4] text-xs font-semibold"
+                className="cantoon-btn-soft inline-flex items-center gap-2 self-start px-3.5 py-2 text-xs text-[#165482]"
               >
                 <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{useAltVariant ? 'Return to original prompt' : 'Try a fresh example'}</span>
@@ -654,8 +693,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             )}
 
             {attemptCount >= 4 && !stepPassed && concept?.prerequisiteConceptId && (
-              <div className="rounded-[14px] bg-[#F3F6FA] border border-[#E6EAF0] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[#172033]">
+              <div className="rounded-[18px] bg-[#F4EDE0] border-[1.5px] border-[#E2D7C6] p-4 space-y-2">
+                <p className="text-xs font-bold text-[#2B2623]">
                   Want a quick step back? No pressure.
                 </p>
                 <button
@@ -668,7 +707,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                       returnTab,
                     })
                   }
-                  className="text-xs font-semibold text-[#2558E5] hover:underline"
+                  className="text-xs font-bold text-[#2558E5] hover:underline"
                 >
                   Review prerequisite: {getConceptById(concept.prerequisiteConceptId)?.title}
                 </button>
@@ -687,7 +726,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             />
           </section>
 
-          {/* Draggable divider (Desktop only) */}
+          {/* Draggable divider */}
           <div
             role="separator"
             aria-orientation="vertical"
@@ -695,14 +734,13 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             onMouseDown={() => {
               dragActiveRef.current = true;
             }}
-            className="hidden lg:block w-1.5 cursor-col-resize hover:bg-[#2558E5]/20 transition-colors shrink-0"
+            className="hidden lg:block w-1.5 cursor-col-resize hover:bg-[#9ED0F7]/50 transition-colors shrink-0"
           />
 
           {/* Right Editor + Output Pane */}
-          <section className="flex-1 flex flex-col p-4 sm:p-6 gap-4 min-w-0 bg-[#F8FAFC]">
-            {/* Pinned mini-prompt strip on mobile Code tab */}
-            <div className={`${mobilePane === 'code' ? 'block' : 'hidden'} lg:hidden rounded-[12px] bg-white border border-[#E6EAF0] px-3.5 py-2.5 text-xs text-[#475467]`}>
-              <span className="font-semibold text-[#172033]">{step.title}:</span> {activePrompt}
+          <section className="flex-1 flex flex-col p-4 sm:p-6 gap-4 min-w-0">
+            <div className={`${mobilePane === 'code' ? 'block' : 'hidden'} lg:hidden rounded-[14px] bg-white border-[1.5px] border-[#EAE1D3] px-3.5 py-2.5 text-xs font-semibold text-[#5C554E]`}>
+              <span className="font-bold text-[#2B2623]">{step.title}:</span> {activePrompt}
             </div>
 
             <div className={`${mobilePane === 'code' ? 'block' : 'hidden'} lg:block`}>
@@ -728,10 +766,9 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             <div className={`${mobilePane === 'output' ? 'block' : 'hidden'} lg:block space-y-4`}>
               <OutputPanel result={execResult} isRunning={isRunning} id="lesson-output-console" />
 
-              {/* Debug "why it broke" check */}
               {step.whyCheck && execResult?.kind === 'ok' && (
                 <div className="cantoon-card p-4 sm:p-5 space-y-3">
-                  <h3 className="text-sm font-semibold text-[#172033]">
+                  <h3 className="font-display text-base font-semibold text-[#2B2623]">
                     {step.whyCheck.prompt}
                   </h3>
                   <div className="space-y-2">
@@ -743,12 +780,12 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                           key={opt.id}
                           type="button"
                           onClick={() => handleWhyPick(opt.id)}
-                          className={`w-full text-left px-4 py-3 rounded-[12px] border text-sm transition-colors ${
+                          className={`w-full text-left px-4 py-3 rounded-[14px] border-[1.5px] border-b-[3px] text-sm font-semibold transition-colors ${
                             picked
                               ? isRight
-                                ? 'bg-[#E8F9F1] border-[#146C4B] text-[#115E42] font-semibold'
-                                : 'bg-[#FFF1EE] border-[#A6361F] text-[#A6361F]'
-                              : 'bg-white border-[#E6EAF0] text-[#172033] hover:border-[#2558E5]'
+                                ? 'bg-[#EAF9F1] border-[#8CD9B2] border-b-[#69C598] text-[#176642]'
+                                : 'bg-[#FFF1E8] border-[#F2B696] border-b-[#E09973] text-[#9E3F1A]'
+                              : 'bg-white border-[#E2D7C6] border-b-[#D1C2AC] text-[#2B2623] hover:bg-[#ECF6FF]'
                           }`}
                         >
                           {opt.label}
@@ -775,33 +812,33 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
       {/* Help Modal */}
       {showHelpModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#172033]/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#2B2623]/40 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Workspace shortcuts and notes"
         >
-          <div className="w-full max-w-[440px] cantoon-floating rounded-[20px] p-6 space-y-4">
+          <div className="w-full max-w-[440px] cantoon-floating p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#172033]">Workspace help</h2>
+              <h2 className="font-display text-lg font-semibold text-[#2B2623]">Workspace help</h2>
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
                 aria-label="Close help"
-                className="p-2 rounded-[8px] hover:bg-[#F3F6FA]"
+                className="p-2 rounded-[10px] hover:bg-[#F4EDE0]"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <ul className="space-y-2 text-sm text-[#475467]">
-              <li><strong>Ctrl/Cmd + Enter</strong> runs your code immediately.</li>
-              <li><strong>Tab</strong> inserts spaces matching your editor setting.</li>
-              <li><strong>Preview Mode</strong> checks a deterministic Python subset locally in your browser.</li>
-              <li><strong>Hints</strong> never block progress and clearly show credit impact before reveal.</li>
+            <ul className="space-y-2 text-sm font-semibold text-[#5C554E]">
+              <li><strong className="text-[#2B2623]">Ctrl/Cmd + Enter</strong> runs your code immediately.</li>
+              <li><strong className="text-[#2B2623]">Tab</strong> inserts spaces matching your editor setting.</li>
+              <li><strong className="text-[#2B2623]">Preview Mode</strong> checks a deterministic Python subset locally in your browser.</li>
+              <li><strong className="text-[#2B2623]">Hints</strong> never block progress and clearly show credit impact before reveal.</li>
             </ul>
             <button
               type="button"
               onClick={() => setShowHelpModal(false)}
-              className="w-full py-2.5 rounded-[12px] bg-[#2558E5] text-white text-sm font-semibold"
+              className="cantoon-btn-primary w-full py-2.5 text-sm"
             >
               Got it
             </button>

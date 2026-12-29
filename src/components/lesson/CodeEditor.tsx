@@ -74,19 +74,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-[20px] border border-[#E6EAF0] bg-white overflow-hidden shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
-      {/* Editor Header */}
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[#E6EAF0] bg-[#F8FAFC]">
-        <span className="font-mono text-xs font-semibold text-[#475467] whitespace-nowrap truncate">
+    <div className="cantoon-card flex flex-col overflow-hidden">
+      {/* Clean professional editor header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b-[1.5px] border-[#EAE1D3] bg-[#FBF8F3]">
+        <span className="font-mono text-xs font-semibold text-[#5C554E] whitespace-nowrap truncate">
           {filename}
         </span>
         <ExecutionModeBanner mode={mode} />
       </div>
 
-      {/* Editor Body */}
+      {/* Crisp, highly readable editor body */}
       <div
-        className={`relative flex min-h-[168px] ${
-          darkWell ? 'bg-[#101828] text-[#E6EAF0]' : 'bg-white text-[#172033]'
+        className={`relative flex min-h-[172px] ${
+          darkWell ? 'bg-[#192130] text-[#E9EEF5]' : 'bg-white text-[#2B2623]'
         }`}
       >
         {showLineNumbers && (
@@ -94,10 +94,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             aria-hidden="true"
             className={`select-none py-3.5 px-3 text-right font-mono tabular-nums border-r shrink-0 ${
               darkWell
-                ? 'bg-[#0C1220] border-[#1E293B] text-[#98A2B3]'
-                : 'bg-[#F8FAFC] border-[#E6EAF0] text-[#5E687D]'
+                ? 'bg-[#131A27] border-[#2C374C] text-[#8C98A9]'
+                : 'bg-[#FBF8F3] border-[#EAE1D3] text-[#8A7F74]'
             }`}
-            style={{ fontSize: `${Math.max(13, fontSize - 1)}px`, lineHeight: '22px' }}
+            style={{ fontSize: `${Math.max(13, fontSize - 1)}px`, lineHeight: '23px' }}
           >
             {Array.from({ length: lineCount }, (_, idx) => {
               const ln = idx + 1;
@@ -107,7 +107,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                   key={ln}
                   className={
                     isErr
-                      ? 'bg-[#FEF3F2] text-[#B42318] font-semibold -mx-3 px-3'
+                      ? 'bg-[#FFF1E8] text-[#9E3F1A] font-semibold -mx-3 px-3'
                       : ''
                   }
                 >
@@ -129,8 +129,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={lineCount}
-          className={`flex-1 w-full min-w-0 p-3.5 font-mono resize-y border-0 bg-transparent focus:outline-none leading-[22px] ${
-            darkWell ? 'text-[#E6EAF0] caret-[#93B4FF]' : 'text-[#172033] caret-[#2558E5]'
+          className={`flex-1 w-full min-w-0 p-3.5 font-mono resize-y border-0 bg-transparent focus:outline-none leading-[23px] ${
+            darkWell ? 'text-[#E9EEF5] caret-[#97C4FF]' : 'text-[#2B2623] caret-[#2558E5]'
           }`}
           style={{ fontSize: `${Math.max(13, fontSize)}px` }}
         />
@@ -139,7 +139,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       {/* Mobile quick-keys row */}
       {showMobileToolbar && (
         <div
-          className="flex md:hidden items-center justify-between gap-1 px-2.5 py-2 border-t border-[#E6EAF0] bg-[#F8FAFC]"
+          className="flex md:hidden items-center justify-between gap-1 px-2.5 py-2 border-t-[1.5px] border-[#EAE1D3] bg-[#FBF8F3]"
           role="toolbar"
           aria-label="Quick Python symbols"
         >
@@ -148,7 +148,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
               key={key}
               type="button"
               onClick={() => insertAtCursor(key)}
-              className="flex-1 min-w-[32px] h-[36px] px-1 rounded-[10px] border border-[#E6EAF0] bg-white text-[#172033] font-mono text-xs font-semibold whitespace-nowrap hover:bg-[#EAF0FF] active:translate-y-px"
+              className="flex-1 min-w-[32px] h-[36px] px-1 rounded-[10px] border-[1.5px] border-b-[2px] border-[#E2D7C6] bg-white text-[#2B2623] font-mono text-xs font-semibold whitespace-nowrap hover:bg-[#ECF6FF] active:translate-y-px"
             >
               {key}
             </button>
@@ -157,19 +157,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       )}
 
       {/* Action Footer */}
-      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#E6EAF0] bg-white">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t-[1.5px] border-[#EAE1D3] bg-[#FFFDF9]">
         <div className="flex items-center gap-3">
           {onReset && (
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] text-xs font-semibold text-[#475467] hover:bg-[#F3F6FA] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] text-xs font-bold text-[#5C554E] hover:bg-[#F4EDE0] transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset</span>
             </button>
           )}
-          <span className="hidden sm:inline text-xs text-[#667085] whitespace-nowrap">
+          <span className="hidden sm:inline text-xs font-semibold text-[#766D64] whitespace-nowrap">
             Ctrl/Cmd + Enter to run
           </span>
         </div>
@@ -178,7 +178,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           type="button"
           onClick={onRun}
           disabled={isRunning}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#2558E5] hover:bg-[#1D49C4] active:bg-[#173BA3] disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap min-h-[44px]"
+          className="cantoon-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-60 whitespace-nowrap min-h-[44px]"
         >
           <Play className="w-4 h-4 fill-current" aria-hidden="true" />
           <span>{isRunning ? 'Checking…' : runLabel}</span>
