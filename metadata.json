@@ -1,0 +1,6 @@
+{
+  "name": "Cantoon",
+  "description": "Adaptive, project-based coding learning web app combining bite-sized rhythm, real syntax practice, progressive hints, and verifiable mini-projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

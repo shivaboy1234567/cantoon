@@ -1,0 +1,546 @@
+Cantoon — UI/UX Design & Architecture Specification
+
+Version: 0.2 (Supersedes Loop v0.1 Blueprint)
+Product Name: Cantoon (renamed from Loop)
+Platform: Responsive Web Application (Desktop, Tablet, Mobile)
+Scope: Complete visual system, reference-app analysis, screen-by-screen UI specification, component blueprint, data contracts, and accessibility QA checklist
+Status: Ready for design review and frontend implementation
+
+Product Promise: Learn a concept, use it immediately, understand your mistakes, then apply it in something you build.
+
+1. Executive Summary & Resolved Product Decisions
+
+Cantoon is an adaptive, project-based coding-learning web app combining the approachable rhythm of bite-sized learning with real syntax practice, progressive hints, and verifiable mini-projects. It is calm, light-first, warm, and honest—never punitive, guilt-driven, or cluttered like an exam portal or cartoon game UI.
+
+This document upgrades the original Loop v0.1 blueprint and integrates all findings from the Mechanics Review. Below are the 7 formerly open decisions, locked for v0.2:
+
+#	Decision	Resolution for Cantoon v0.2	UI Impact
+1	Write mode in MVP?	Yes. Python Unit 1 includes Predict, Arrange, Modify / Fill-Edit, Write, and Debug (5 modes).	CodeEditor must support blank-completion and short from-scratch writing from Unit 1.
+2	Streak default	OFF by default, opt-in in Profile. Includes 1 automatic grace day per week.	Never appears as a hero KPI on Home; shown only as a quiet secondary pill if enabled.
+3	Unit skipping	Verified skip only. Requires a short mixed mastery check including at least one Write item.	Passing grants concepts at Practising (not Mastered). Failing first 2 items later surfaces a gentle Recommended review tag.
+4	Concept granularity	8–10 concepts in Python Unit 1.	Keeps the Skill Map scannable on mobile and desktop without scrolling noise.
+5	Hint cost	Both XP reduction and mastery-credit weighting (1.0 / 0.5 / 0.25 / 0.0).	HintDrawer states credit impact calmly before revealing each tier. Never blocks progression.
+6	Default daily goal	10 minutes of active practice (editable: 5 / 10 / 15 / 20 min). Changes apply next day if lowered/raised mid-day.	Daily Mission card tracks minutes, not XP, so habits don't conflict with XP incentives.
+7	Primary button color (AA contrast)	Replaced #376BFF (4.46:1 with white — fails AA normal text) with #2558E5 (5.82:1 with white — passes WCAG AA).	All primary CTAs, active nav states, and links use #2558E5 / hover #1D49C4.
+2. Reference App Analysis (Competitive UI/UX Research)
+
+Research Note: Mobbin MCP was unavailable on the connected plan, so this analysis draws directly from publicly documented UI/UX architecture and product analyses of 8 real learning and coding apps—no screenshot captures or Mobbin links are fabricated.
+
+2.1 Comparative Matrix
+App	Primary Device	Core UI Pattern	What Works Well	Known UX Weakness	Cantoon Decision
+Duolingo	Mobile-first + Web	Value-first onboarding, linear scrollable path, top progress bar, instant multisensory feedback	Drops users into a real interaction before sign-up; eliminates choice paralysis on the path; crystal-clear node states (done / active / locked).	Guilt-tripping mascot notifications, harsh heart penalties, heavy streak loss-aversion pressure.	Adopt value-first start & crisp node states. Reject hearts, guilt copy, and manipulative streak pressure.
+Brilliant.org	Mobile + Web	One concept per step, tactile direct manipulation, generous whitespace, calm failure clues	Eliminates STEM anxiety through airy layout and playful puzzles; failures feel like clues instead of red "WRONG" walls.	Sparse definitions can disorient complete beginners; jumps too fast to full proofs after repeated misses.	Adopt airy single-focus lesson canvas & non-punitive feedback. Adapt with a concise Discover visual + 4-tier hint ladder + 60s refresher.
+Codecademy	Desktop Web	Split-screen LE (Narrative left / Editor + Output right), checkpoint checklist, expandable hints	Mirrors real developer tooling cleanly; side-by-side task + editor avoids window switching; dynamic task checkmarks build clarity.	Dense UI can intimidate first-time coders; heavy desktop bias; IDE chrome competes with beginner focus.	Adopt split-screen desktop workspace & dynamic checkpoints. Adapt with softer rounded geometry, fewer panels, and stacked mobile tabs.
+Mimo	Mobile-first	Card-based micro-lessons, tap/fill/arrange code tokens, 5-min chunks	Ultra-low entry barrier; approachable on phones; short sessions fit real schedules.	Heavy reliance on tapping/blocks creates a transition cliff when learners face a blank editor.	Adopt mobile ergonomics & token arrangement for early steps. Reject block-only ceiling—bridge early to real syntax + Write mode.
+Boot.dev	Desktop Web	Dark terminal + RPG quests, crisp text prompts, instant automated tests, scoped helper	Forces real code writing early; clear test-driven structure; strong momentum through quests.	Dark RPG aesthetic and terminal-only output can feel intimidating or unforgiving for beginners; backend-only focus.	Adopt real automated tests & deterministic grading. Reject dark-mode-only RPG wrapper; keep Cantoon light-first and welcoming.
+Exercism	Web + Local CLI	Syllabus concept graph (directed edges), clear 4-state map (Mastered / Complete / Available / Locked), concept vs practice split	Data-driven curriculum config; visually honest prerequisite relationships; distinguishes core concept pass from extra practice.	Steep local CLI setup and sparse visual scaffolding intimidate beginners.	Adopt data-driven prerequisite graph & clear Complete vs Mastered distinction. Reject local setup requirement in MVP.
+Scrimba	Desktop Web	Zero-context-switch editable lesson space (play → pause → edit directly in place)	Removes copy-paste friction between "explanation" and "experimentation."	Desktop-bound layout; heavy reliance on video pacing makes skimming or revisiting harder.	Adapt the Modify step: make example code directly editable inside the lesson without opening a new tab.
+Khan Academy (+ freeCodeCamp)	Web + Mobile	5-tier mastery states (Not started → Attempted → Familiar → Proficient → Mastered), interactive skill matrix, click-node-to-practice, live sandbox checks	Distinguishes single-session accuracy from delayed spaced retention; matrix makes gaps visible at a glance; direct jump to remediation.	Large matrix grids can overwhelm novices; freeCodeCamp text-heavy instructions + bare test logs lack pedagogical nuance.	Adopt 3-tier simplified mastery (Getting comfortable / Practising / Mastered), delayed-retention gate, and click-skill-to-practice.
+2.2 Cross-App Synthesis: Cantoon's Unique Position
+
+No single existing app solves all five pillars together:
+
+Design principle distilled from all 8 apps:
+
+Onboarding feels like Duolingo (try an interactive step before asking for sign-up), never a 10-field signup form.
+Lesson canvas feels like Brilliant.org for Hook / Discover / Predict / Arrange and smoothly shifts into a calm Codecademy-lite split workspace for Modify / Write / Debug—without IDE bloat.
+Roadmap blends Duolingo's low-friction next-step clarity with Exercism's honest prerequisites and skip checks.
+Mastery & Profile borrow Khan Academy's visual skill grid and delayed-retention rule, simplified into three plain-English states.
+Projects adopt Boot.dev / freeCodeCamp's real test-suite verification—with scaffolding removed across milestones M1–M4.
+2.3 Visual Reference Breakdown — Duolingo Classes (User-Provided Reference)
+
+Duolingo Classes web catalogue reference
+
+This web catalogue screen demonstrates a clear, friendly discovery layout. Below is exactly what Cantoon takes, adapts, and leaves out—keeping Cantoon's calm #F8FAFC theme and non-social MVP scope:
+
+Visible Pattern in Reference	Cantoon Verdict	How It Translates Into Cantoon
+Compact horizontal "Browse by language" tile strip (white rounded square tiles, subtle #E6EAF0 border, centered icon above 1-word label, circular ‹ › arrows on right)	Take	Becomes Browse by track / language inside Learn → Explore Tracks (Python, JS/Web, SQL, TypeScript, C, Go, Rust) with honest Available / Coming soon dots.
+Uniform 4-col rounded cards with solid top color cap + 1 centered icon (zero noisy stock photos, clean white body with 3 hierarchy levels: muted metadata line → bold title → bottom fact + corner badge)	Adapt	Becomes Cantoon's TrackCard & ProjectCard grammar. Swap saturated orange/lime/sky caps for Cantoon's softer, calm semantic caps (--primary-soft / --primary, --mint, --lemon, --coral) and swap $13 class + host avatar for ~35 min · 8 concepts + availability/mastery icon.
+"Browse by category" 4-col flat outlined cards (simple icon + 1-word label: Lessons, Games, Conversations, Experiences)	Take	Becomes Browse by exercise / goal strip on Practice or Explore Tracks (Predict, Debug, Write, Projects — or goal routes Web, Data, Apps, Systems).
+Rounded high-contrast feature banner ("Become a Host" — full-width rounded card inside the content column, short headline + 1-line subtitle + crisp high-contrast button)	Adapt	Becomes Cantoon's Placement Check Banner on Explore Tracks / Learn ("Already know some code? Skip basics with a 3-minute verified check." + crisp white CTA button on --primary #2558E5, no mascot bloat).
+Top header simplicity (logo + small icon-labelled links + single pill action)	Take (on marketing/onboarding only)	Keeps Onboarding / Catalogue top chrome airy. Inside the core app, Cantoon stays with the calm 236px left rail so learners focus without scrolling headers.
+3-column calm footer value props (small icon + bold title + 2-line explainer)	Take (on public/empty landing)	Mirrors Cantoon's philosophy cleanly: Understand first, Verified projects, Calm & honest progress.
+Full-bleed saturated hero band, oversized cartoon mascot, live host pricing ($13), live schedule timestamps, "Become a Host" marketplace	Leave	Violates Cantoon's calm light-first workspace, zero-marketplace MVP boundary, and no-mascot-clutter guideline.
+3. Visual Identity, Brand Tone & Non-Negotiables
+3.1 Aesthetic Direction: "Warm Workshop"
+
+Cantoon feels like a well-lit desk with clean paper cards, crisp type, and tactile code blocks—playful through purposeful accents (Lemon, Mint, Coral, Primary Blue), calm through generous whitespace (#F8FAFC canvas, #FFFFFF cards), and trustworthy through honest data.
+
+Explicit Visual Exclusions:
+
+No glassmorphism, backdrop blur cards, or neon gradients.
+No cartoon mascots shouting guilt messages or crowding the lesson workspace.
+No dark-mode-forced hacker aesthetic (light-first; optional calm dark theme can be added post-MVP for the code editor independently).
+No stock gamification chrome (hearts/lives, flashing timers, loot chests, global leaderboards, confetti explosions on every tap).
+No color-only state indicators: every state pairs color + icon + clear label or shape.
+3.2 Cantoon Copy & Feedback Voice
+Plain, respectful, second-person: "Your code printed 32 instead of 6. Why might + join text instead of adding numbers?"
+Celebrate understanding, not clicks: Prefer "Passed unassisted — 1 of 2 checks for Mastered" over "AWESOME!! +50 XP MEGA COMBO!".
+Honest labeling: Never display simulated output as live execution. If running in preview mode, show the persistent Preview Mode badge.
+No guilt or urgency: Returning after 30 days greets the learner with "Welcome back. Here's a quick 5-minute refresher on Variables"—never "You broke your streak!" or "47 overdue reviews!".
+3.3 Motion & Sound Guidelines
+Subtle & purposeful: 150–220ms ease-out transitions for card state swaps, drawer slides, and progress fills.
+Respect prefers-reduced-motion: Disable bounces, slides, and celebratory confetti bursts when enabled; swap to instant opacity fades.
+Optional sound (OFF by default on desktop web, toggleable in Profile): Soft wooden/marimba-style tick for pass, low muted bump for syntax miss—never harsh buzzers.
+Skippable celebrations: End-of-lesson / badge summary cards have an instant Continue button and Enter / Esc keyboard dismissal.
+4. Design System & Token Specification
+
+Every foreground/background pair below is mathematically verified against WCAG 2.1 contrast ratios.
+
+4.1 Core Palette & Semantic Tokens
+Token	Hex	Role	Verified Pairing & Contrast	WCAG
+--bg-canvas	#F8FAFC	Main app background	Text #172033 on #F8FAFC → 15.55:1	AAA
+--bg-surface	#FFFFFF	Cards, editor panel, drawers, modals	Text #172033 on #FFFFFF → 16.27:1	AAA
+--bg-subtle	#F3F6FA	Inline code chips, read-only wells, table headers	Text #172033 on #F3F6FA → 15.01:1	AAA
+--text-primary	#172033	Headings, body, primary UI labels	On #FFFFFF → 16.27:1	AAA
+--text-secondary	#475467	Card body copy, lesson explanations	On #FFFFFF → 7.69:1	AAA
+--text-muted	#667085	Supporting metadata, time estimates, captions	On #F8FAFC → 4.75:1 / On #FFFFFF → 4.97:1	AA
+--border-quiet	#E6EAF0	Card outlines, subtle dividers (decorative)	Non-text structural separation	—
+--border-control	#8491A6	Text inputs, unselected radios, focus-ready controls	On #FFFFFF → 3.19:1	AA (UI)
+--primary	#2558E5	Primary CTAs, active nav, links, progress fill (replaces #376BFF at 4.46:1)	White #FFFFFF on #2558E5 → 5.82:1	AA
+--primary-hover	#1D49C4	Hover state for primary buttons & high-emphasis links	White #FFFFFF on #1D49C4 → 7.49:1	AAA
+--primary-pressed	#173BA3	Pressed/active primary button	White #FFFFFF on #173BA3 → 9.59:1	AAA
+--primary-soft	#EAF0FF	Selected cards, info callouts, active nav pill bg	#1D49C4 on #EAF0FF → 6.57:1 / #2558E5 → 5.10:1	AA
+--mint	#BDEFD9	Positive progress bar fill, mastery badge accent	#115E42 on #BDEFD9 → 6.11:1	AA
+--mint-soft	#E8F9F1	Success feedback panel background	#115E42 on #E8F9F1 → 7.12:1	AAA
+--mint-text	#146C4B	Success icons & inline labels on white	On #FFFFFF → 6.41:1	AA
+--lemon	#FFE16B	Celebration highlights, "Recommended" chip accent	#5C4400 on #FFE16B → 7.11:1	AAA
+--lemon-soft	#FFF8D6	Hint drawer banner, milestone highlight surface	#5C4400 on #FFF8D6 → 8.61:1	AAA
+--lemon-text	#7A5900	Warning/hint text on white	On #FFFFFF → 6.45:1	AA
+--coral	#FF8A70	Warm visual accent bars, dots, illustrations (never text on white — 2.30:1!)	#172033 on #FF8A70 → 7.07:1	AAA
+--coral-soft	#FFF1EE	Gentle mistake / logic-mismatch panel background	#A6361F on #FFF1EE → 6.02:1	AA
+--coral-text	#B53D24	Friendly alert labels & debug callouts on white	On #FFFFFF → 5.74:1	AA
+--danger-soft	#FEF3F2	Hard syntax/system error banners	#B42318 on #FEF3F2 → 6.05:1	AA
+--danger-text	#B42318	Destructive action / critical error text	On #FFFFFF → 6.57:1	AA
+--focus-ring	#2558E5	2px solid outline with 2px offset on :focus-visible	On #F8FAFC → 5.57:1	AA (UI)
+4.2 Code Editor & Output Tokens
+
+Keep the code editor light-surface (#FFFFFF or #F3F6FA for read-only snippets) to preserve harmony with the calm workspace, and give the Execution Output Console a subtle dark slate well (#101828) so learners immediately distinguish code they write from program output.
+
+Syntax / Console Token	Hex	Contrast Verified
+Editor Background	#FFFFFF	Base #172033 → 16.27:1
+Read-Only Snippet Background	#F3F6FA	Base #172033 → 15.01:1
+Active Line Highlight	#EAF0FF (at 45% opacity)	Non-intrusive line tracking
+Keyword (def, if, for, return)	#1D49C4	On #FFFFFF 7.49:1 / On #F3F6FA 6.91:1
+Function / Call (print, int, len)	#6B35C9	On #FFFFFF 7.05:1 / On #F3F6FA 6.51:1
+String Literal ("Total:")	#146C4B	On #FFFFFF 6.41:1 / On #F3F6FA 5.91:1
+Number / Boolean / Operator	#A6361F	On #FFFFFF 6.63:1 / On #F3F6FA 6.11:1
+Comment / Line Number	#5E687D	On #F3F6FA 5.16:1 (#667085 on #FFFFFF 4.97:1)
+Output Console Surface	#101828	Output Text #E6EAF0 → 14.70:1
+Output Error Highlight	#FF8A70	On #101828 → 7.32:1 (uses Coral safely on dark console!)
+4.3 Typography Scale
+UI Font: Plus Jakarta Sans or Inter (fallback: system-ui, -apple-system, sans-serif) — friendly geometric warmth with clean numerals (font-variant-numeric: tabular-nums for timers, line numbers, progress).
+Code Font: JetBrains Mono (fallback: ui-monospace, SFMono-Regular, Menlo, monospace) with crisp distinction between 0 / O and 1 / l / I.
+Style	Size / Line-Height	Weight	Tracking	Use
+display	32px / 40px	700	-0.02em	Onboarding welcome, major unit completion
+h1	26px / 34px	700	-0.015em	Page titles (Home greeting, Learn, Projects)
+h2	20px / 28px	650	-0.01em	Section headers, Lesson prompt headline
+h3	16px / 24px	650	0	Card titles, Unit headers, Drawer headings
+body	15px / 24px	400	0	Explanations, descriptions, feedback
+body-sm	13.5px / 20px	400	0	Metadata, hints preview, secondary labels
+label	12px / 16px	600	+0.02em	Badges, status chips, mastery tags (never all-caps sentences)
+code	14px / 22px	450	0	Editor, code puzzles, console output (13px min on small phones)
+4.4 Spacing, Radii & Elevation
+Base Unit: 4px (4, 8, 12, 16, 20, 24, 32, 40, 48, 64).
+Corner Radii:
+Cards & workspace panes: 20px (16px on compact mobile cards)
+Nested callouts / feedback panels / code wells: 14px
+Buttons, inputs, code tokens (Arrange chips): 12px
+Status chips, progress bars, pills: 999px
+Elevation (Restrained):
+--shadow-card: 0 1px 2px rgba(23, 32, 51, 0.04) + 1px solid #E6EAF0
+--shadow-floating (drawers, popovers, selected drag token): 0 8px 24px rgba(23, 32, 51, 0.08) + 1px solid #E6EAF0
+Active clickable Arrange token: soft tactile 2px bottom border (#CBD5E1) to feel pressable like a keycap without cartoon 3D.
+Touch Targets: Minimum 44 × 44px for all interactive mobile buttons, nav tabs, checkboxes, and code puzzle tokens.
+5. Information Architecture & Responsive Shell
+5.1 Primary Navigation (5 Destinations)
+Home — Continue learning, daily mission (minutes), active project milestone.
+Learn — Roadmap, active track path, unit checkpoints, and Track Catalogue (tabs inside Learn: My Path | Explore Tracks).
+Practice — Spaced-review queue (capped at 15/day), targeted concept drills, debugging sprints.
+Projects — Guided builds (M1–M4) & independent challenges.
+Profile — Concept skill map, verified badges, learning history, preferences (goal, streak toggle, accessibility, editor, motion, sound).
+
+(Lesson Workspace and Onboarding are focused full-screen flows that hide the main sidebar/bottom nav to reduce distraction and keep one clear exit path.)
+
+5.2 Navigation & Flow Map
+5.3 Responsive Breakpoints & Shell Layouts
+Breakpoint	Width	Navigation	Content Grid	Lesson Workspace
+Desktop	>= 1024px	Fixed left rail 236px (#FFFFFF, 1px right border #E6EAF0)	Centered 680–800px main column. On Home only, optional right helper column 280px (DailyMission, ProjectMilestone, ReviewDue).	Full-width 2-pane split: Left narrative/task (40%, min 360px) | Right editor + output (60%), draggable divider.
+Tablet	768–1023px	Compact 72px icon rail with tooltips/labels OR slim top bar	Single centered column (max 720px) with 24px gutters.	Stacked vertical split OR toggleable segmented bar (Task / Code & Output) so neither pane drops below 340px.
+Mobile	< 768px	Bottom fixed tab bar (64px height + safe area), 5 icon+label tabs	Single column, 16px horizontal padding.	Single column with sticky segmented switcher (Task | Code | Output) + sticky bottom action bar (Hint + Check / Run).
+Desktop Home Shell Wireframe
+text
+┌───────────────────┬──────────────────────────────────────────┬────────────────────────┐
+│  ● Cantoon        │  Good evening, Alex                      │  Daily mission         │
+│                   │  Python · Unit 1 · Lesson 2 of 6         │  ▓▓▓▓▓░░░░░  6 / 10 m  │
+│  [■] Home         │                                          │  Edit goal             │
+│  [ ] Learn        │  ┌────────────────────────────────────┐  ├────────────────────────┤
+│  [ ] Practice  3  │  │ ★ RECOMMENDED NEXT                 │  │  Review ready          │
+│  [ ] Projects     │  │ Variables & Reuse                  │  │  3 concepts due today  │
+│  [ ] Profile      │  │ ~5 min · Predict, Arrange, Write   │  │  [Start 4-min review]  │
+│                   │  │                                    │  ├────────────────────────┤
+│                   │  │ Why: Unlocks Conditionals & your   │  │  Active project        │
+│                   │  │ Number Guessing Game (M1).         │  │  Number Guessing Game  │
+│                   │  │                                    │  │  Milestone 1 of 4      │
+│                   │  │  [ Continue lesson → ]             │  │  [Open project]        │
+│                   │  └────────────────────────────────────┘  ├────────────────────────┤
+│  ───────────────  │                                          │  Quiet progress        │
+│  Active track:    │  Concepts in Unit 1                      │  ● 120 XP (evidence)   │
+│  Python Beginner  │  ● Names & values  · Practising          │  ● 2 badges earned     │
+│  Switch track     │  ◐ Print & types   · Getting comfortable │  (Streak: Off · Enable)│
+└───────────────────┴──────────────────────────────────────────┴────────────────────────┘
+6. Screen-by-Screen UI Specifications
+Screen A — Onboarding & Optional Placement
+
+Job: Get a new learner into their first meaningful code interaction fast, estimate their starting point honestly, and recommend a clear path without asking for unnecessary personal data.
+
+Steps (5 compact, centered single-column screens, max-width: 560px, thin top progress line, Skip / Back always available):
+
+Try First (Value-first Hook): Mini 30-second interactive Predict snippet (price = 3; total = price * 2; print(total)) — zero sign-up wall, zero guilt. Shows immediate explanation on tap.
+Goal Selection: "What do you want to make or learn?" — 5 rounded selectable cards with simple icon + 1-line outcome: Start from scratch, Web Developer, Data Explorer, App Developer, Game / Systems.
+Experience Self-Assessment: "How comfortable are you with code?" — 4 honest options: Brand new, Know a few basics, Built small things, Comfortable in another language. Treated strictly as a starting prior.
+Optional Placement Check: Branching banner card:
+Primary CTA: Take 3-minute placement check (6–8 adaptive items including at least one Write item; determines first unit below mastery threshold).
+Secondary CTA: Start at Lesson 1 instead (never punishes skipping placement).
+Daily Goal & Recommendation:
+Selectable pill bar: 5 min | 10 min (default) | 15 min | 20 min — note: "Editable anytime. Applies from tomorrow if you change mid-day."
+Summary card showing Recommended Track (e.g., Python Beginner — Unit 1) with a 1-sentence reason based on their choices, plus Start Learning button.
+(Account creation prompt appears gently as a dismissible banner AFTER completing Lesson 1 so progress is saved—never before trying the app.)
+
+States: Selected card (--primary-soft fill + 2px solid #2558E5 + checkmark icon), Placement loading (SkeletonCard), Placement fallback if offline (defaults cleanly to self-assessment prior with notice).
+
+Screen B — Home
+
+Job: Answer "What should I do right now?" in under 2 seconds, while showing only honest, real progress.
+
+Layout:
+
+Primary Zone (center):
+Calm greeting + active track subtitle (Python Beginner · Unit 1).
+One hero ContinueLearningCard: Recommendation badge (#FFE16B fill / #5C4400 text), lesson title, estimated time (~5 min), exercise modes tag row (Predict · Arrange · Write), plain-English "Why recommended" line, and one bold #2558E5 primary CTA (Continue lesson or Start first lesson).
+Optional gentle Recommended Review Banner (appears ONLY if learner skipped a unit and missed its first 2 items — warm --lemon-soft card, never a red lock or warning).
+Compact Unit 1 Concept Snapshot list (3–5 rows showing MasteryIndicator icon+label; click any row to jump directly to targeted Practice).
+Right Helper Column (Desktop 280px; stacks below Hero on Tablet/Mobile):
+DailyMissionCard: Minutes ring or linear bar (6 / 10 min active practice). Note when met: "Daily goal reached — nice work. Stop whenever you like."
+ReviewReadyCard: Shows capped due count (e.g. 3 of 15 max). Returning after 30 days shows a gentle capped queue, never a terrifying backlog.
+ProjectMilestoneCard: Next milestone for the active project (e.g., Number Guessing Game · M2: Conditions), with Open project link.
+Quiet Secondary Stats Footer: Tiny non-prominent chip row for evidence-based XP and badges. Shows streak only if the learner opted in (with small shield/leaf icon indicating weekly grace day availability).
+
+Empty State (Brand-New Learner — zero fabricated data!):
+
+Hero card says: "Welcome to Cantoon — Start your first 5-minute lesson" with Start Python Lesson 1.
+Right column shows Daily mission: 0 / 10 min, Projects: Unlocks at Lesson 3 (no fake 0% charts, no phantom streaks, no invented "You're ahead of 80% of learners").
+Screen C — Learn / Roadmap & Track Catalogue
+
+Job: Show the big picture honestly, let learners navigate units and checkpoints, choose alternate goal-based routes, or take a verified skip check.
+
+Top Segmented Switcher: My Path | Explore Tracks
+
+Tab 1: My Path (Vertical Structured Path)
+Header bar: Active track dropdown + Goal Route Filter pills (Recommended, Web Dev, Data, Systems, App Dev).
+Vertical scrollable Unit Sections. Each Unit card shows:
+Unit title, estimated time range (~35–45 min), learning outcomes (2–3 crisp bullets), concept mastery count (2 / 8 concepts Practising or higher).
+"Skip with mastery check" outline button on unlocked future units (never lets learners skip silently without verification).
+Unit Path Nodes (LessonNode): Gently staggered vertical nodes connected by a quiet #E6EAF0 spine (completed segments turn #146C4B / #BDEFD9). 4 explicit, color-independent states:
+Completed: #BDEFD9 circle + check icon + label Done.
+Recommended / Current: #2558E5 circle + play/spark icon + subtle halo ring + pill label Next.
+Available (Unlocked): #FFFFFF circle + 2px solid #2558E5 + open ring/number + label Ready.
+Locked by prerequisite: #F3F6FA circle + lock icon + muted #667085 label Requires Unit 1.
+(Special 5th state: Recommended Review — #FFF8D6 fill + refresh icon + #5C4400 text when a skipped unit needs revisiting.)
+Clicking any node opens a compact inline popover / bottom sheet (on mobile) with: concept tags, exercise modes, estimated minutes, current mastery state, and Start / Review CTA.
+Tab 2: Explore Tracks (Scalable Catalogue — Adapted from Reference Card Grammar)
+Honest disclaimer note at top: "Suggested progression, not a ranking of language difficulty. Pick the route that fits your goal."
+Browse by Language Strip: Horizontal row of crisp rounded white tiles (Python, Web, SQL, TypeScript, Java, C#, C, Go/Rust) with subtle ‹ › scroll buttons, clean language icon centered above 1-word label, and quiet status dot (Ready / Soon).
+Color-Capped Track & Project Card Grid (2–3 col inside app shell, 4 col on wide catalogue):
+Top solid/soft color cap (~34% height) carrying one centered minimal vector icon — never noisy photos or gradients:
+Python / Core Code → --primary-soft cap with #1D49C4 icon
+Practice / Mastery / Verified → --mint cap with #115E42 icon
+Web / Projects / Recommended → --lemon cap with #5C4400 icon
+Debugging / Low-level / Systems → --coral-soft cap with #A6361F icon (or --coral cap with #172033 icon)
+Clean white body with 3 strict hierarchy lines:
+Muted uppercase metadata (TIER 1 · ~35–45 MIN)
+Bold 1–2 line title (Python Beginner)
+Bottom anchor row: prereq/concept count left (8 concepts) + honest status pill right (Available / Preview / Coming soon)
+Browse by Goal Row: 4 flat white outlined cards (Web Dev, Data Explorer, App Dev, Systems) — clicking filters the grid below with active #2558E5 ring.
+Placement Banner Card: Rounded --primary (#2558E5) full-column banner (white text at 5.82:1 AA): short headline "Already know some code?", 1-line subtitle "Take an optional 3-minute check to jump to your real starting unit.", high-contrast white pill button Start placement check.
+MVP availability honestly labeled:
+Tier 1 · Python Beginner: Available (Unit 1 ready)
+Tier 2 · Web Foundations (HTML/CSS/JS): Preview available or Coming soon badge (no dead click targets)
+Tier 0, 3–7: Coming soon cards with prerequisite chips and core topics listed honestly.
+text
+Browse by language                                              (‹) (›)
+┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐
+│   [Py]  │ │  [</> ] │ │  [SQL]  │ │  [TS]   │ │  [C]    │ │  [Go]   │
+│  Python │ │   Web   │ │   SQL   │ │  Types  │ │    C    │ │   Go    │
+│  ● Ready│ │  ◐ Prev │ │  ○ Soon │ │  ○ Soon │ │  ○ Soon │ │  ○ Soon │
+└─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘
+Recommended tracks
+┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────────┐
+│▒▒▒▒▒ [code icon] ▒▒▒▒│ │░░░░░ [globe icon] ░░░│ │▓▓▓▓ [table icon] ▓▓▓▓│
+│  (soft blue cap)     │ │  (soft lemon cap)    │ │  (soft mint cap)     │
+├──────────────────────┤ ├──────────────────────┤ ├──────────────────────┤
+│ TIER 1 · ~40 MIN     │ │ TIER 2 · PREVIEW     │ │ TIER 3 · COMING SOON │
+│ Python Beginner      │ │ Web Foundations      │ │ Data & Typed Code    │
+│                      │ │                      │ │                      │
+│ 8 concepts   [Ready] │ │ HTML/CSS/JS [Preview]│ │ SQL, TS      [Soon]  │
+└──────────────────────┘ └──────────────────────┘ └──────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│  Already know some code?                                               │
+│  Take a 3-minute check to start at your real unit.  [ Start check → ] │
+└────────────────────────────────────────────────────────────────────────┘
+Screen D — Lesson Workspace (Centerpiece Screen)
+
+Job: Keep the task visible while the learner thinks, manipulates, writes, runs, gets progressive help, and understands errors—without switching tabs or losing focus.
+
+Desktop Split Layout (>= 1024px)
+text
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ [← Save & exit]   Python · Unit 1 · Variables     ▓▓▓▓▓▓▓░░░  4 / 7    [?] Help │
+├─────────────────────────────────────┬────────────────────────────────────────────┤
+│  STEP 6 · WRITE                     │  main.py                  [Preview Mode]   │
+│                                     │  ┌──────────────────────────────────────┐  │
+│  Store the coffee price             │  │ 1  # Store 3 in a variable named     │  │
+│  Assign the value 3 to a name       │  │ 2  # price, then print the total     │  │
+│  called price so the program        │  │ 3  price = [ ___ ]                   │  │
+│  prints 6.                          │  │ 4  total = price * 2                 │  │
+│                                     │  │ 5  print(total)                      │  │
+│  ┌───────────────────────────────┐  │  └──────────────────────────────────────┘  │
+│  │ Tip: This is a Produce step   │  │  [↺ Reset]              [ ▶ Run & Check ] │
+│  │ Pass unassisted for Mastered  │  ├────────────────────────────────────────────┤
+│  │ progress.                     │  │  OUTPUT · Terminal            [Real/Mock]  │
+│  └───────────────────────────────┘  │  ┌──────────────────────────────────────┐  │
+│                                     │  │ > 6                                  │  │
+│  ┌───────────────────────────────┐  │  └──────────────────────────────────────┘  │
+│  │ ▸ Hints (0 / 4 used)          │  │  ┌──────────────────────────────────────┐  │
+│  │   Nudge · -0% master? No,     │  │  │ ✓ Correct! price stores 3, so        │  │
+│  │   0.5x mastery & lower XP     │  │  │   price * 2 evaluates to 6.          │  │
+│  └───────────────────────────────┘  │  │   Mastery: Practising → Pending 24h  │  │
+│                                     │  │   [ Continue to Debug → ]            │  │
+│                                     │  └──────────────────────────────────────┘  │
+└─────────────────────────────────────┴────────────────────────────────────────────┘
+Mobile Stacked Layout (< 768px)
+Compact header: [✕] + progress bar + step counter (4/7).
+Sticky segmented switcher: Task | Code | Output (badge dot lights up on Output after running!).
+Only the active panel takes full width (never forces horizontal scrolling or tiny desktop-width editor!).
+Compact pinned mini-prompt strip stays visible at top of Code tab so the learner never forgets the goal while typing.
+Sticky bottom bar: [Hint] (opens bottom sheet drawer) + primary [Run & Check] / [Continue].
+Editor toolbar includes mobile quick-keys row above keyboard: Tab, =, (, ), ", :, #, _ (huge ergonomics win on phones).
+Rendering Rules for All 5 MVP Exercise Modes (Data-Driven)
+Mode	Interaction Widget	Workspace Layout	Mastery Weighting
+1. Predict	Read-only syntax-highlighted snippet + 3–4 randomized radio cards (A–D keyboard shortcuts).	Single centered calm card (max 640px), Brilliant-style focus.	Counts toward Getting comfortable; cannot alone reach Practising or Mastered.
+2. Arrange	Bank of draggable AND keyboard/tap-to-place code statement chips (↑↓ reorder, Enter move, Space select). Indentation guide slots shown visually for Python!	Split card: Task top/left, statement slots + token bank right.	Counts toward Practising alongside another mode.
+3. Modify / Fill-Edit	Pre-populated code editor with either inline highlighted blank(s) or editable value token + live output check.	Full 2-pane split workspace.	Counts toward Practising; unassisted fill counts toward produce evidence if configured.
+4. Write	Short from-scratch editor prompt (1–6 lines) with starter comment + deterministic test cases shown as checklist pills.	Full 2-pane split workspace + live test checklist.	Produce step — eligible for Mastered evidence (2 unassisted passes ≥24h apart or 1 + spaced re-test).
+5. Debug	Broken snippet with syntax/logic bug; learner fixes the code AND picks/writes a brief 1-line "why it broke" check.	Full 2-pane split workspace + inline error highlighter.	Produce step — eligible for Mastered evidence & Bug hunter badge.
+Progressive HintDrawer (4-Tier Ladder)
+
+Expandable drawer (left column on desktop, bottom sheet on mobile). Shows exact cost calmly before reveal:
+
+Tier 1 · Nudge — "Which concept applies?" (0.5× mastery credit, reduced XP).
+Tier 2 · Targeted Hint — Names the relevant line/rule without giving the answer (0.25× mastery credit).
+Tier 3 · Worked Example — Shows a different short problem using the same concept (0.25× mastery credit).
+Tier 4 · Solution + Why — Disabled/locked until learner makes at least 1 attempt (prevents instant answer dumps). Reveals solution with plain-English explanation (0× mastery credit; auto-schedules spaced review).
+Honest OutputPanel & Feedback States
+
+Every execution result renders one unmistakable state (color + icon + label):
+
+Execution Mode Banner (mandatory!):
+● Sandboxed Python 3.12 (subtle Mint dot when truly executed)
+◐ Preview Mode — simulated check (Lemon banner #FFF8D6 when running prototype/static adapter—never pretends code ran!)
+Success (--mint-soft / #115E42): Checkmark icon + stdout + plain-English "Why it worked" + mastery delta chip (e.g., Practising → Re-test scheduled in 24h) + Continue.
+Syntax Error (--danger-soft / #B42318): Warning icon + offending line highlighted in gutter + plain-English translation of the Python error (raw traceback tucked inside expandable Show raw error). Immediate retry.
+Logic Mismatch (--coral-soft / #A6361F): Magnifier icon + side-by-side table: Expected vs Your output for one concrete case (does NOT leak the fix).
+Failing Test (--coral-soft / #A6361F): Checklist pill flips to ✗ showing failing input + expected result; passed tests stay ✓.
+System Timeout / Sandbox Error (--bg-subtle / #475467): Cloud-off icon + "Our runner took too long — this isn't a mistake on your side." Logged as system event, never counted as a miss, includes Retry run.
+Struggle Policy UI States
+After 2 misses on same concept: Smoothly offers a new equivalent example (Try a fresh example pill) instead of repeating the identical prompt.
+After 3 misses: Surfaces the RefresherCard (inline collapsible 60-second visual explainer with 1 quick check) before re-offering.
+After 4+ misses: Offers a calm, non-shaming choice: Review prerequisite: [Concept] OR Keep trying with a hint.
+After repeated fast unassisted success: Offers an optional subtle banner: Feeling comfortable? Try a harder variant or Skip ahead via check.
+Screen E — Practice
+
+Job: Reinforce concepts before they fade, fix weak spots, and let learners run a focused 3–10 minute mixed review without touching the main lesson path.
+
+Layout (centered single column max 760px):
+
+Top ReviewQueueCard:
+Displays Spaced Review Queue capped at 15 items max (e.g., 6 concepts due today · ~5 min).
+Micro-caption explains schedule honestly: "Intervals: 1, 3, 7, then 16 days. Return after a break? We cap the list so it stays calm."
+Primary CTA: Start mixed review.
+Mode Shortcuts (3 compact cards):
+Quick 5-min mix (predict + debug + write)
+Debugging drills (unassisted fixes count toward Bug hunter)
+Write warm-up (short syntax recall)
+Target a Concept Grid:
+Lists concepts grouped by mastery state (Getting comfortable first, then Practising, then Mastered), showing next review date (Due today, In 3 days, In 7 days). Clicking launches a focused 3-item session.
+Post-Answer Review Rule: Every answered item briefly shows why the correct answer is right, not just green/red.
+
+Empty State (No reviews due): Calm Mint-soft banner: "You're all caught up on scheduled reviews. Next review opens tomorrow — or pick any concept below to explore."
+
+Screen F — Projects
+
+Job: Turn learned concepts into real, testable artifacts with scaffolding that progressively fades away.
+
+Project Gallery Grid (Desktop 2-col, Mobile 1-col):
+
+Each ProjectCard shows: title, difficulty/scaffolding tag (Guided M1–M4 / Independent), estimated duration (25–35 min), concepts demonstrated chips, real milestone progress (2 / 4 milestones verified), and explicit Verification Badge:
+Verified (Mint check — all visible + hidden tests passed)
+In progress (Primary ring)
+Self-marked exploration (Muted bookmark — clearly labeled unverified!)
+Locked (shows exact prerequisite lesson, never mystery locks).
+
+Project Detail & Workspace (Example: Number Guessing Game):
+
+Left pane shows Goal + Progressive Milestone Accordion (M1–M4):
+M1 · Heavy Scaffolding: Store secret (7 for deterministic check) and print prompt. Starter comments provided.
+M2 · Medium Scaffolding (Conditions): Read a guess and print higher, lower, or correct. Visible tests: 3, 9, 7.
+M3 · Medium Scaffolding (Loops): Loop until guess equals secret. Test verifies loop exit on 7.
+M4 · Light Scaffolding: Count attempts and print total (3 attempts for 3, 9, 7). Minimal starter code.
+Hidden Test Variants Indicator: Calm lock-info row under visible tests: "Also checked against 2 hidden secrets to prevent hardcoded output."
+Completion Gate: The Project verified badge and checkmark unlock only when both visible and hidden tests pass. Learners can also toggle Mark as explored (unverified) on open-ended projects—which clearly renders as unverified in Profile.
+Screen G — Profile & Settings
+
+Job: Give the learner an honest mirror of what they actually understand, their verified builds, and full control over pace, accessibility, and motivation tools.
+
+Sections (centered max 760px):
+
+Concept Skill Map (Inspired by Khan Academy's visual clarity):
+Clean grouped tile grid per Track/Unit (8–10 tiles for Python Unit 1).
+3 States (color + icon/pattern + label):
+Not started — Quiet dashed outline #E6EAF0
+Getting comfortable — Soft Lemon #FFF8D6 + half-circle icon ◐
+Practising — Soft Primary #EAF0FF + diamond/3-quarter icon ◕
+Mastered — Mint #BDEFD9 + solid check icon ✓
+Clicking any tile opens a compact popover showing: evidence history (e.g., Write passed unassisted 2×), next spaced review date, and Practice this concept link.
+Verified Milestones & Badges:
+Displays only earned badges prominently; unearned badges shown calmly as locked silhouettes with exact evidence rules:
+First working program (passed a Write item)
+Unit 1 complete (passed mastery check)
+Project verified (all visible + hidden tests pass)
+Bug hunter (5 bugs fixed unassisted)
+Tracks & Learning History: Chronological honest log of completed lessons, passed checks, and XP ledger events (transparent & auditable).
+Preferences Panel (Clean Grouped Settings Rows):
+Daily Goal: 5 / 10 / 15 / 20 min segmented control (note: mid-day changes take effect tomorrow).
+Optional Streak: Toggle switch (OFF by default). Description: "Counts days you hit your active-minute goal. Includes 1 automatic grace day per week — missing a day never shames you."
+Code Editor: Font size (13–18px), Tab size (2 / 4 spaces), Line numbers toggle, Optional dark editor well.
+Accessibility & Motion: Reduce motion (respects OS default), Sound effects (OFF by default), High-contrast focus (always on).
+Data & Privacy: Export learning history (JSON) / Reset progress (with calm confirmation modal).
+7. Reusable Component Library & Props Blueprint
+Core Components (from Blueprint)
+Component	Key Responsibility	Key States / Variants
+AppShell	Responsive wrapper (Desktop rail / Tablet compact / Mobile bottom nav)	mode: 'standard' | 'focused'
+Sidebar / MobileNav / TopBar	Navigation chrome + active route indicator + due review dot	Desktop expanded, Tablet icon rail, Mobile bottom bar
+ContinueLearningCard	Primary Home action with recommendation reason & modes	new-learner, in-progress, review-recommended
+DailyMissionCard	Active minutes progress (NOT XP) + edit goal trigger	0 min, partial, met
+TrackCard	Color-capped catalogue card (34% solid/soft icon cap + 3-line body: metadata, title, bottom count + status pill)	available, preview, coming-soon, active
+UnitPath & LessonNode	Staggered vertical node sequence connected by progress spine	completed, recommended, available, locked, review-recommended
+LessonHeader	Focused top bar: Save/Exit, course/unit breadcrumb, step bar, Help	desktop, mobile-compact
+TaskPrompt	Sticky concise task headline + produce-step notice	standard, pinned-mobile-strip
+ConceptExplainer	Concise visual mental model block (for Discover step)	diagram, code-comparison
+CodePuzzle	Accessible drag + keyboard/tap code arranger with indent guides	unfilled, partial, correct, misplaced
+CodeEditor	Replaceable editor adapter (CodeMirror 6 recommended for mobile perf)	editable, fill-blank, read-only, error-line
+OutputPanel	Dark-slate console (#101828) + execution-mode honesty banner	idle, running, stdout, error, timeout
+HintDrawer	4-tier progressive hint ladder with pre-reveal credit note	nudge, targeted, worked, solution-locked/open
+FeedbackPanel	Distinguishes syntax, logic mismatch, failing test, system error	success, syntax, logic, test-fail, system-error
+PracticeSessionCard	Spaced-review queue card (capped 15) & drill shortcuts	due, capped-return, caught-up
+ProjectCard / ProjectMilestone	Build cards + M1–M4 fading-scaffolding accordion	verified, in-progress, unverified-exploration, locked
+MasteryIndicator	Accessible pill/tile pairing color + icon + text label	not-started, getting-comfortable, practising, mastered
+ProgressSummary	Quiet Home/Profile summary of real evidence only	empty, active
+New Components Added by Mechanics Review
+Component	Purpose
+ExecutionModeBanner	Permanently labels whether output came from Sandboxed Python 3.12 or Preview Mode (simulated)
+RefresherCard	60-second alternate-angle explainer shown automatically after 3 misses on the same concept
+PlacementGate	Optional 6–8 item adaptive check entry card (onboarding + unit skip check)
+VerificationBadge	Explicitly distinguishes Verified (tests passed) vs Self-marked exploration
+StreakToggleCard	Opt-in Profile control (OFF by default) explaining the 1/week automatic grace day
+MobileCodeToolbar	Sticky quick-symbol bar (Tab, =, (, ), ", :, #, _) above mobile keyboard
+8. Data-Driven Curriculum & Execution Adapter Contracts
+
+Keep 100% of curriculum content in versioned JSON / typed modules, completely separate from React UI components.
+
+ts
+export type ExerciseMode = 'predict' | 'arrange' | 'modify' | 'write' | 'debug';
+export type MasteryState =
+  | 'not-started'
+  | 'getting-comfortable'
+  | 'practising'
+  | 'mastered';
+export type HintTier = 'nudge' | 'targeted' | 'worked-example' | 'solution';
+export interface HintItem {
+  tier: HintTier;
+  title: string;
+  body: string;
+  creditMultiplier: 0.5 | 0.25 | 0; // shown honestly before unlock
+  requiresPriorAttempt?: boolean;   // true for 'solution'
+}
+export interface ExerciseStep {
+  id: string;
+  conceptId: string;
+  mode: ExerciseMode;
+  isProduceStep: boolean;           // true for 'write' & 'debug'
+  prompt: string;
+  starterCode?: string;
+  options?: { id: string; label: string }[]; // randomized on render for 'predict'
+  puzzleTokens?: { id: string; text: string; indent: number }[];
+  hints: HintItem[];
+  tests?: { id: string; label: string; input?: string; expected: string; hidden?: boolean }[];
+  explanation: string;              // "why it's right" shown post-pass
+}
+export type ExecutionResult =
+  | { kind: 'ok'; mode: 'sandbox' | 'preview'; stdout: string; testResults: TestResult[]; durationMs: number }
+  | { kind: 'syntax-error'; mode: 'sandbox' | 'preview'; line: number; plainMessage: string; rawError: string }
+  | { kind: 'logic-mismatch'; mode: 'sandbox' | 'preview'; inputLabel?: string; expected: string; actual: string }
+  | { kind: 'timeout'; mode: 'sandbox'; message: string } // NEVER counts as learner miss!
+  | { kind: 'system-error'; mode: 'sandbox' | 'preview'; message: string };
+export interface ExecutionAdapter {
+  readonly mode: 'sandbox' | 'preview';
+  run(language: 'python' | 'javascript', code: string, tests?: ExerciseStep['tests']): Promise<ExecutionResult>;
+}
+Privacy-Respecting Telemetry Events (No Keystrokes, No Raw Code by Default)
+exercise_attempted — { conceptId, mode, hintTierMax, isFirstTry, timeToFirstActionMs, outcomeKind }
+hint_opened — { conceptId, tier }
+refresher_shown — { conceptId, triggerMissCount }
+spaced_review_completed — { conceptId, intervalDays, passed }
+unit_skip_attempted — { unitId, passed, failedLaterFirstTwo }
+project_milestone_checked — { projectId, milestoneId, visiblePassed, hiddenPassed }
+xp_ledger_written — { eventId, source, amount, createdAt, synced } (idempotent offline sync)
+9. Worked Walkthrough — Python Lesson 1: Variables (~5 min)
+Step	Mode	On-Screen UI	Concept Check & Mastery Effect
+1. Hook	Intro card	"A coffee costs 3 coins. If someone buys two, what's the total?" Quick tap choice (5 / 6 / 9) → warm smile reply.	Activates prior intuition; zero XP farming.
+2. Discover	Visual card	Concise box analogy: a label (price) pointing to a value (3). Single interactive peek button to swap 3 → 4 and watch the label update.	Short visual, zero paragraph wall.
+3. Predict	Predict (randomized)	Shows price = 3, total = price * 2, print(total). Options: 3, 5, 6, 32. Wrong tap 32 explains string vs number behavior gently.	First correct → Getting comfortable (cannot alone reach Practising).
+4. Arrange	Arrange	Drag/tap 3 tokens into indented order: price = 3 → total = price * 2 → print(total).	Unassisted first-try pass alongside Predict → Practising.
+5. Modify	Modify	Pre-filled editor: change price to 4, predict output before hitting Run & Check, then confirm output is 8.	Bridges visual blocks directly into real editable code.
+6. Write	Write (Produce)	Fill/write price = 3 so print(total) outputs 6. Unassisted pass logs Produce Evidence #1.	Marks 1 / 2 Produce checks toward Mastered.
+7. Debug	Debug (Produce)	print("Total:" total) highlights missing comma in plain English. Learner fixes comma and picks why Python couldn't parse it.	Unassisted pass logs Produce Evidence #2 → Schedules 24h spaced re-test to lock Mastered!
+10. Accessibility, Edge-Case & Honesty QA Checklist
+ Contrast: Zero white text on #376BFF (use #2558E5); zero #FF8A70 text on white (use #B53D24 / #A6361F).
+ Non-color cues: Every mastery state, node status, error banner, and test result combines color + icon + label.
+ Keyboard navigation: Full Tab order, visible 2px #2558E5 focus rings, keyboard-only reordering in Arrange (Space / ↑↓ / Enter), Cmd/Ctrl + Enter runs code in editor, Esc closes HintDrawer.
+ Screen readers: aria-live="polite" announces OutputPanel run status and test results without stealing focus from editor; line errors link via aria-describedby.
+ Mobile editor usability: Code editor never triggers horizontal page overflow; pinned prompt strip + quick-symbol toolbar stay accessible above virtual keyboard.
+ Honest empty states: Brand-new learner sees zero fabricated streaks, XP, charts, or progress percentages.
+ Execution honesty: Prototype mode displays Preview Mode — simulated check unmistakably; timeouts log as system events, never learner misses.
+ Offline & idempotency: Re-syncing offline lesson attempts writes each XP ledger entry exactly once.
+ 30-day return: Review queue caps smoothly at 15 items with a calm welcome-back card.
+ Mid-day goal edit: Changing daily goal from 10 min to 5 min applies starting next day, preventing instant gaming of streaks/goals.
+ Hardcoded project outputs: Hidden test variants catch print("3") / hardcoded secret 7 inside Number Guessing Game.
+ Copy & hint gaming: Copying worked-example text or opening Tier 4 solution awards 0 mastery credit and auto-schedules review.
+ Repeated guessing: Randomized option order + required Write/Debug produce step blocks tap-through false mastery.
+11. Recommended MVP Implementation Order
+Phase 1 — Foundation (Design Tokens + Shell):
+Implement CSS variables / theme tokens from Section 4 (verified contrast pairs).
+Build AppShell, Sidebar, MobileNav, TopBar, MasteryIndicator, and empty states.
+Phase 2 — Core Engine (Data Schema + Lesson Workspace):
+Author Python Unit 1 JSON (8–10 concepts, Lesson 1 complete across steps 1–7).
+Build replaceable ExecutionAdapter (start with clearly labeled Preview Mode adapter, then swap to sandboxed Pyodide / isolated runner).
+Implement CodeEditor, CodePuzzle, HintDrawer, OutputPanel, FeedbackPanel, RefresherCard, and mobile Task | Code | Output switcher.
+Phase 3 — Loop Closure (Home, Learn, Onboarding, Practice, Project, Profile):
+Value-first Onboarding + optional placement check.
+Home with single ContinueLearningCard + right helper column (DailyMissionCard in minutes).
+Learn roadmap (My Path + Explore Tracks with honest Coming soon badges).
+Practice spaced-review queue (1/3/7/16d intervals, capped at 15).
+Number Guessing Game (M1–M4 with visible + hidden tests).
+Profile Skill Map, verified badges, XP ledger log, and opt-in Streak toggle (OFF by default).
+
+Document prepared for Cantoon (v0.2). Ready to hand directly to React + TypeScript implementation or convert into Figma frames/components.
