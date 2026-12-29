@@ -3,6 +3,7 @@
   "appId": "1:496828894953:web:c8334803d156c7c736aa78",
   "apiKey": "AIzaSyBPvtPY6sveDpn_x-v4elj2R2QajmmOE3Q",
   "authDomain": "steam-foundry-66tp2.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-cantoon-85cf8e26-39c0-40dc-bded-beeeb46a4a17",
   "storageBucket": "steam-foundry-66tp2.firebasestorage.app",
   "messagingSenderId": "496828894953",
   "measurementId": "",

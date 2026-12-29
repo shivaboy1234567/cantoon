@@ -80,6 +80,7 @@ export interface ExerciseStep {
     expression: string;
     caption: string;
   };
+  discoverPrintMode?: boolean;
   hints: HintItem[];
   tests?: TestCase[];
   explanation: string;

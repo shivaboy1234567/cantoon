@@ -268,29 +268,113 @@ export const FeedbackPanel: React.FC<{
   }
 
   if (result.kind === 'logic-mismatch') {
+    const exp = result.expected ?? '';
+    const act = result.actual ?? '';
+    const caseOnlyDiff = exp.length > 0 && exp !== act && exp.toLowerCase() === act.toLowerCase();
+    const spaceOnlyDiff =
+      exp.length > 0 &&
+      exp !== act &&
+      !caseOnlyDiff &&
+      exp.replace(/\s+/g, '') === act.replace(/\s+/g, '');
+
+    const firstDiffIdx = (() => {
+      const len = Math.max(exp.length, act.length);
+      for (let i = 0; i < len; i++) {
+        if (exp[i] !== act[i]) return i;
+      }
+      return -1;
+    })();
+
+    const renderHighlightedActual = () => {
+      if (firstDiffIdx < 0 || act.length === 0) return act || '(nothing printed)';
+      return (
+        <>
+          {act.split('').map((ch, idx) => {
+            const differs = exp[idx] !== ch;
+            return (
+              <span
+                key={idx}
+                className={
+                  differs
+                    ? 'bg-[#FFDCC9] text-[#7A2A0A] rounded-[4px] px-[1px] font-bold underline decoration-[#E07A52] decoration-2 underline-offset-2'
+                    : ''
+                }
+              >
+                {ch === ' ' && differs ? '␣' : ch}
+              </span>
+            );
+          })}
+        </>
+      );
+    };
+
+    const renderHighlightedExpected = () => {
+      if (firstDiffIdx < 0) return exp;
+      return (
+        <>
+          {exp.split('').map((ch, idx) => {
+            const differs = act[idx] !== ch;
+            return (
+              <span
+                key={idx}
+                className={
+                  differs
+                    ? 'bg-[#C6F0DA] text-[#176642] rounded-[4px] px-[1px] font-bold underline decoration-[#1F7A52] decoration-2 underline-offset-2'
+                    : ''
+                }
+              >
+                {ch === ' ' && differs ? '␣' : ch}
+              </span>
+            );
+          })}
+        </>
+      );
+    };
+
     return (
       <div className="rounded-[22px] bg-[#FFF1E8] border-[1.5px] border-b-[3px] border-[#F2B696] border-b-[#E09973] p-4 sm:p-5 text-[#9E3F1A] animate-cantoon-pop">
         <div className="flex items-start gap-3.5">
           <PipMascot mood="encourage" size={54} decorative />
-          <div className="flex-1 min-w-0">
-            <h3 className="font-display text-base font-semibold flex items-center gap-1.5">
-              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Almost there — compare the output</span>
-            </h3>
-            {result.inputLabel && (
-              <p className="mt-1 text-xs font-bold">{result.inputLabel}</p>
+          <div className="flex-1 min-w-0 space-y-2.5">
+            <div>
+              <h3 className="font-display text-base font-semibold flex items-center gap-1.5">
+                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {caseOnlyDiff
+                    ? 'So close! Only capitalization differs'
+                    : spaceOnlyDiff
+                      ? 'So close! Only spacing differs'
+                      : 'Almost there — compare the output'}
+                </span>
+              </h3>
+              {result.inputLabel && (
+                <p className="mt-0.5 text-xs font-bold">{result.inputLabel}</p>
+              )}
+            </div>
+
+            {caseOnlyDiff && (
+              <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
+                Your logic and value are spot on! In Python, text inside quotes is case-sensitive — check the highlighted letter below (capital vs lowercase).
+              </div>
             )}
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+            {spaceOnlyDiff && (
+              <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
+                Your words and value match! Remember <code className="font-mono">print("a", b)</code> puts one space automatically between items.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5">
                 <div className="text-xs font-bold text-[#766D64]">Expected</div>
                 <div className="mt-1 font-mono text-sm font-medium text-[#2B2623] whitespace-pre-wrap">
-                  {result.expected}
+                  {renderHighlightedExpected()}
                 </div>
               </div>
               <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5">
                 <div className="text-xs font-bold text-[#766D64]">Your output</div>
                 <div className="mt-1 font-mono text-sm font-medium text-[#9E3F1A] whitespace-pre-wrap">
-                  {result.actual}
+                  {renderHighlightedActual()}
                 </div>
               </div>
             </div>

@@ -18,12 +18,15 @@ import { MasteryIndicator, PipMascot } from '../shared/Primitives.tsx';
 export const ProfileScreen: React.FC = () => {
   const {
     user,
+    emailVerified,
     syncStatus,
     syncError,
     snapshot,
     totalXp,
     setRoute,
     signIn,
+    resendVerification,
+    refreshVerificationStatus,
     signOutUser,
     changeDailyGoal,
     updatePreferences,
@@ -33,6 +36,8 @@ export const ProfileScreen: React.FC = () => {
 
   const [selectedConceptId, setSelectedConceptId] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
 
   const badges = calculateBadges(snapshot);
   const selectedConcept = CONCEPTS.find((c) => c.id === selectedConceptId);
@@ -103,7 +108,56 @@ export const ProfileScreen: React.FC = () => {
         )}
       </section>
 
-      {syncError && (
+      {user && !emailVerified && (
+        <div className="rounded-[18px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-extrabold text-[#745000]">
+              Verify your email to turn on cloud sync
+            </div>
+            <p className="text-xs font-semibold text-[#745000]/90">
+              {verifyMessage ?? 'We sent a verification link to your inbox. Your progress stays saved on this device until then.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={async () => {
+                setVerifyBusy(true);
+                try {
+                  await resendVerification();
+                  setVerifyMessage('Verification email sent! Check your inbox.');
+                } catch {
+                  setVerifyMessage('Could not resend right now. Wait a moment and try again.');
+                } finally {
+                  setVerifyBusy(false);
+                }
+              }}
+              className="cantoon-btn-soft px-3.5 py-2 text-xs min-h-[38px] disabled:opacity-60"
+            >
+              Resend link
+            </button>
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={async () => {
+                setVerifyBusy(true);
+                try {
+                  const ok = await refreshVerificationStatus();
+                  setVerifyMessage(ok ? 'Verified! Cloud sync is now active.' : 'Still waiting on verification — click the link in your email first.');
+                } finally {
+                  setVerifyBusy(false);
+                }
+              }}
+              className="cantoon-btn-primary px-3.5 py-2 text-xs min-h-[38px] disabled:opacity-60"
+            >
+              I’ve verified
+            </button>
+          </div>
+        </div>
+      )}
+
+      {syncError && !(user && !emailVerified) && (
         <div className="rounded-[16px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-4 py-3 text-xs font-bold text-[#745000]">
           {syncError}
         </div>

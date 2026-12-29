@@ -51,6 +51,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
 
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [discoverAlt, setDiscoverAlt] = useState(false);
+  const [printMode, setPrintMode] = useState<'word' | 'var' | 'both'>('word');
   const [placedTokenIds, setPlacedTokenIds] = useState<string[]>([]);
   const [codeValue, setCodeValue] = useState('');
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
@@ -77,6 +78,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     if (!step) return;
     setSelectedOption(null);
     setDiscoverAlt(false);
+    setPrintMode('word');
     setPlacedTokenIds([]);
     setExecResult(null);
     setWhyChoice(null);
@@ -480,11 +482,13 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
               >
                 {stepPassed
                   ? 'You got it! Ready for the next step?'
-                  : step.kind === 'discover'
-                    ? 'Try swapping the value to watch what happens.'
-                    : step.mode === 'arrange'
-                      ? 'Snap the lines in order from top to bottom.'
-                      : 'Take a guess — mistakes help it stick.'}
+                  : step.discoverPrintMode
+                    ? 'Tap all three modes to see quotes vs variables in action.'
+                    : step.kind === 'discover'
+                      ? 'Try swapping the value to watch what happens.'
+                      : step.mode === 'arrange'
+                        ? 'Snap the lines in order from top to bottom.'
+                        : 'Take a guess — mistakes help it stick.'}
               </PipSpeechBubble>
             </div>
 
@@ -532,6 +536,91 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                     </button>
                   </div>
                   <p className="text-xs font-semibold text-[#766D64]">{step.discoverModel.caption}</p>
+                  <button
+                    type="button"
+                    onClick={handleNextStep}
+                    className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
+                  >
+                    <span>Got it, continue</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {/* DISCOVER Interactive print(): Words vs Variables vs Both */}
+              {step.kind === 'discover' && step.discoverPrintMode && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="tablist" aria-label="Try print styles">
+                    {[
+                      { id: 'word' as const, label: '1. Print a word', badge: 'Uses quotes " "' },
+                      { id: 'var' as const, label: '2. Print a variable', badge: 'No quotes' },
+                      { id: 'both' as const, label: '3. Print both', badge: 'Comma , joins' },
+                    ].map((tab) => {
+                      const active = printMode === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setPrintMode(tab.id)}
+                          className={`rounded-[16px] border-[1.5px] border-b-[3px] px-3.5 py-3 text-left transition-all ${
+                            active
+                              ? 'bg-[#FFF8DC] border-[#EAC760] border-b-[#D5AE3C] text-[#5C3D00]'
+                              : 'bg-[#FCF7EE] border-[#EAE1D3] border-b-[#DDD0BD] text-[#5C554E] hover:bg-white'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold">{tab.label}</div>
+                          <div className="text-[11px] font-semibold opacity-80 mt-0.5">{tab.badge}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rounded-[20px] bg-[#192130] border-[1.5px] border-b-[3px] border-[#2C374C] border-b-[#121826] p-5 space-y-3">
+                    <div className="font-mono text-sm leading-relaxed text-[#E9EEF5]">
+                      <div>
+                        <span className="text-[#E9EEF5]">total = </span>
+                        <span className="text-[#FFB191]">6</span>
+                      </div>
+                      <div>
+                        <span className="text-[#D6BCFA]">print</span>
+                        <span>(</span>
+                        {printMode === 'word' && <span className="text-[#86E3B7]">"total"</span>}
+                        {printMode === 'var' && <span className="text-[#CFE0FF]">total</span>}
+                        {printMode === 'both' && (
+                          <>
+                            <span className="text-[#86E3B7]">"Total:"</span>
+                            <span className="text-[#FFE89E] font-bold">, </span>
+                            <span className="text-[#CFE0FF]">total</span>
+                          </>
+                        )}
+                        <span>)</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#2C374C] flex items-center justify-between gap-3 flex-wrap">
+                      <span className="text-[11px] font-mono font-semibold text-[#9AA5B4]">
+                        Output on screen:
+                      </span>
+                      <span className="px-3.5 py-1.5 rounded-[12px] bg-[#176642] text-[#EAF9F1] font-mono text-base font-bold animate-cantoon-pop" key={printMode}>
+                        {printMode === 'word' ? 'total' : printMode === 'var' ? '6' : 'Total: 6'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] px-4 py-3 text-xs sm:text-sm font-semibold text-[#165482] leading-relaxed">
+                    {printMode === 'word' && (
+                      <>Putting <strong>quotes</strong> around <code className="font-mono font-bold">"total"</code> prints the exact word — Python does not open the box.</>
+                    )}
+                    {printMode === 'var' && (
+                      <>Leaving off the quotes tells Python: <strong>open the variable box</strong> and print the value inside (<code className="font-mono font-bold">6</code>).</>
+                    )}
+                    {printMode === 'both' && (
+                      <>A <strong>comma</strong> lets you print a quoted label AND a variable together — Python adds one space automatically. Watch capitals: <code className="font-mono font-bold">"Total:"</code> ≠ <code className="font-mono font-bold">"total:"</code>.</>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={handleNextStep}

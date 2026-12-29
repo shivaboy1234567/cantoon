@@ -1,0 +1,430 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII owner profile and learner preferences stored under /users/{userId}. Email is strictly isolated in /users/{userId}/private/info.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "selectedGoal": {
+          "type": "string",
+          "enum": ["scratch", "web", "data", "app", "systems"]
+        },
+        "experiencePrior": {
+          "type": "string",
+          "enum": ["brand-new", "basics", "small-things", "other-lang"]
+        },
+        "activeTrackId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "enum": [5, 10, 15, 20]
+        },
+        "pendingDailyGoalMinutes": {
+          "type": "integer",
+          "enum": [5, 10, 15, 20]
+        },
+        "pendingGoalEffectiveDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "streakEnabled": {
+          "type": "boolean"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "graceDayUsedWeek": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "lastGoalMetDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "editorFontSize": {
+          "type": "integer"
+        },
+        "editorTabSize": {
+          "type": "integer",
+          "enum": [2, 4]
+        },
+        "editorLineNumbers": {
+          "type": "boolean"
+        },
+        "editorDarkWell": {
+          "type": "boolean"
+        },
+        "reduceMotion": {
+          "type": "boolean"
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "onboardingCompleted",
+        "selectedGoal",
+        "experiencePrior",
+        "activeTrackId",
+        "dailyGoalMinutes",
+        "streakEnabled",
+        "streakDays",
+        "editorFontSize",
+        "editorTabSize",
+        "editorLineNumbers",
+        "editorDarkWell",
+        "reduceMotion",
+        "soundEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for the authenticated owner only.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "ConceptProgress": {
+      "title": "ConceptProgress",
+      "description": "Per-concept mastery evidence and spaced-review schedule.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conceptId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["not-started", "getting-comfortable", "practising", "mastered"]
+        },
+        "predictPasses": { "type": "integer" },
+        "arrangePasses": { "type": "integer" },
+        "modifyPasses": { "type": "integer" },
+        "producePasses": { "type": "integer" },
+        "firstProducePassAt": { "type": "string", "maxLength": 40 },
+        "lastProducePassAt": { "type": "string", "maxLength": 40 },
+        "consecutiveMisses": { "type": "integer" },
+        "totalAttempts": { "type": "integer" },
+        "unassistedBugFixes": { "type": "integer" },
+        "reviewIntervalIndex": { "type": "integer" },
+        "nextReviewDate": { "type": "string", "maxLength": 20 },
+        "recommendedReview": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "conceptId",
+        "state",
+        "predictPasses",
+        "arrangePasses",
+        "modifyPasses",
+        "producePasses",
+        "consecutiveMisses",
+        "totalAttempts",
+        "unassistedBugFixes",
+        "reviewIntervalIndex",
+        "recommendedReview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Completion and step bookmark for a single lesson.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completed": { "type": "boolean" },
+        "currentStepIndex": { "type": "integer" },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "lessonId",
+        "completed",
+        "currentStepIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectMilestone": {
+      "title": "ProjectMilestone",
+      "description": "Saved code and verification status for a single project milestone.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "milestoneId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visiblePassed": { "type": "boolean" },
+        "hiddenPassed": { "type": "boolean" },
+        "selfMarkedExplored": { "type": "boolean" },
+        "savedCode": { "type": "string", "maxLength": 12000 },
+        "verifiedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "milestoneId",
+        "visiblePassed",
+        "hiddenPassed",
+        "selfMarkedExplored",
+        "savedCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "XpLedgerEntry": {
+      "title": "XpLedgerEntry",
+      "description": "Append-only idempotent XP ledger entry earned from verified evidence.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "source": { "type": "string", "maxLength": 80 },
+        "label": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "integer" },
+        "creditMultiplier": { "type": "number" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "source",
+        "label",
+        "amount",
+        "creditMultiplier",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "DailyMinutes": {
+      "title": "DailyMinutes",
+      "description": "Active practice minutes tracked per calendar date.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "minutes": { "type": "number" },
+        "goalMinutesSnapshot": {
+          "type": "integer",
+          "enum": [5, 10, 15, 20]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "minutes",
+        "goalMinutesSnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UnitSkip": {
+      "title": "UnitSkip",
+      "description": "Recorded unit skip check result.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passed": { "type": "boolean" },
+        "failedLaterFirstTwo": { "type": "boolean" },
+        "attemptedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "unitId",
+        "passed",
+        "failedLaterFirstTwo",
+        "attemptedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LearningEvent": {
+      "title": "LearningEvent",
+      "description": "Append-only telemetry/learning event record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "exercise_attempted",
+            "hint_opened",
+            "refresher_shown",
+            "spaced_review_completed",
+            "unit_skip_attempted",
+            "project_milestone_checked",
+            "xp_ledger_written",
+            "system_timeout"
+          ]
+        },
+        "conceptId": { "type": "string", "maxLength": 80 },
+        "metadata": { "type": "object" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "eventType",
+        "metadata",
+        "createdAtIso",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner profile and non-PII learning preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated PII (email) document keyed at info."
+    },
+    "/users/{userId}/concepts/{conceptId}": {
+      "schema": { "$ref": "#/entities/ConceptProgress" },
+      "description": "Per-concept mastery state and spaced-review schedule."
+    },
+    "/users/{userId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Per-lesson completion and step index."
+    },
+    "/users/{userId}/projects/{projectDocId}": {
+      "schema": { "$ref": "#/entities/ProjectMilestone" },
+      "description": "Per-milestone saved code and verification flags."
+    },
+    "/users/{userId}/xpLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/XpLedgerEntry" },
+      "description": "Append-only XP ledger records."
+    },
+    "/users/{userId}/dailyMinutes/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyMinutes" },
+      "description": "Active practice minutes per ISO date."
+    },
+    "/users/{userId}/unitSkips/{unitId}": {
+      "schema": { "$ref": "#/entities/UnitSkip" },
+      "description": "Unit skip challenge outcomes."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/LearningEvent" },
+      "description": "Append-only learning history events."
+    }
+  }
+}

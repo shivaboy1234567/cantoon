@@ -15,6 +15,7 @@ import { ProfileScreen } from './components/screens/ProfileScreen.tsx';
 import { LessonWorkspace } from './components/screens/LessonWorkspace.tsx';
 import { ConceptGameArena } from './components/games/ConceptGameArena.tsx';
 import { AuthScreen } from './components/screens/AuthScreen.tsx';
+import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
 
 const CantoonRouter: React.FC = () => {
   const { route, setRoute } = useLearner();
@@ -72,8 +73,10 @@ const CantoonRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <LearnerProvider>
-      <CantoonRouter />
-    </LearnerProvider>
+    <ErrorBoundary>
+      <LearnerProvider>
+        <CantoonRouter />
+      </LearnerProvider>
+    </ErrorBoundary>
   );
 }

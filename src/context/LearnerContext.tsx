@@ -2,12 +2,18 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
-  authFetch,
   logOut,
+  resendVerificationEmail,
   resetPasswordWithEmail,
   signInWithEmail,
   signUpWithEmail,
 } from '../lib/firebase.ts';
+import {
+  loadLearnerFromFirestore,
+  resetLearnerInFirestore,
+  sanitizeId,
+  syncLearnerToFirestore,
+} from '../lib/firestoreSync.ts';
 import type {
   ActiveRoute,
   ConceptProgressRecord,
@@ -67,6 +73,7 @@ function makeEventId(prefix: string): string {
 interface LearnerContextValue {
   user: User | null;
   authReady: boolean;
+  emailVerified: boolean;
   syncStatus: 'local' | 'saving' | 'synced' | 'error';
   syncError: string | null;
   snapshot: LearnerStateSnapshot;
@@ -80,6 +87,8 @@ interface LearnerContextValue {
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (name: string, email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
+  resendVerification: () => Promise<void>;
+  refreshVerificationStatus: () => Promise<boolean>;
   signOutUser: () => Promise<void>;
   completeOnboarding: (opts: {
     goal: GoalId;
@@ -132,6 +141,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [snapshot, setSnapshot] = useState<LearnerStateSnapshot>(() => loadLocalSnapshot());
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'local' | 'saving' | 'synced' | 'error'>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [dismissedSavePrompt, setDismissedSavePrompt] = useState(false);
@@ -148,6 +158,10 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasHydratedRemoteRef = useRef(false);
+  const lastSyncedSnapshotRef = useRef<LearnerStateSnapshot | null>(null);
+  const createdAtMapRef = useRef<Record<string, unknown>>({});
+  const writtenXpIdsRef = useRef<Set<string>>(new Set());
+  const writtenEventIdsRef = useRef<Set<string>>(new Set());
 
   // Persist locally immediately
   useEffect(() => {
@@ -167,31 +181,58 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [snapshot.preferences.reduceMotion]);
 
-  // Firebase Auth listener & Cloud SQL hydration
+  // Firebase Auth listener & Firestore hydration
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
+      setEmailVerified(Boolean(nextUser?.emailVerified));
       setAuthReady(true);
       if (!nextUser) {
         hasHydratedRemoteRef.current = false;
+        lastSyncedSnapshotRef.current = null;
+        createdAtMapRef.current = {};
+        writtenXpIdsRef.current.clear();
+        writtenEventIdsRef.current.clear();
         setSyncStatus('local');
         setSyncError(null);
-        return;
       }
+    });
+    return () => unsub();
+  }, []);
 
-      setSyncStatus('saving');
+  useEffect(() => {
+    if (!authReady || !user) return;
+    if (!emailVerified) {
+      hasHydratedRemoteRef.current = false;
+      setSyncStatus('local');
+      setSyncError('Verify your email address to turn on cloud sync. Your progress is safe on this device.');
+      return;
+    }
+
+    let cancelled = false;
+    setSyncStatus('saving');
+    setSyncError(null);
+
+    void (async () => {
       try {
-        const res = await authFetch('/api/learner/state');
-        if (!res.ok) throw new Error('Failed to load cloud state');
-        const remote = (await res.json()) as LearnerStateSnapshot;
+        const loaded = await loadLearnerFromFirestore(user.uid);
+        if (cancelled) return;
+
+        createdAtMapRef.current = loaded.createdAtMap;
+        writtenXpIdsRef.current = new Set(loaded.snapshot.xpLedger.map((e) => sanitizeId(e.eventId, 120)));
+        writtenEventIdsRef.current = new Set(loaded.snapshot.events.map((e) => sanitizeId(e.eventId, 120)));
+
         const today = todayIsoDate();
-        remote.preferences = applyPendingDailyGoal(remote.preferences, today);
+        loaded.snapshot.preferences = applyPendingDailyGoal(loaded.snapshot.preferences, today);
 
         const remoteHasProgress =
-          remote.preferences.onboardingCompleted ||
-          remote.xpLedger.length > 0 ||
-          Object.keys(remote.concepts).length > 0 ||
-          Object.keys(remote.lessons).length > 0;
+          loaded.exists &&
+          (loaded.snapshot.preferences.onboardingCompleted ||
+            loaded.snapshot.xpLedger.length > 0 ||
+            Object.keys(loaded.snapshot.concepts).length > 0 ||
+            Object.keys(loaded.snapshot.lessons).length > 0);
+
+        let initialSynced: LearnerStateSnapshot | null = remoteHasProgress ? loaded.snapshot : null;
 
         setSnapshot((local) => {
           const localHasProgress =
@@ -200,55 +241,85 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
             Object.keys(local.concepts).length > 0;
 
           if (!remoteHasProgress && localHasProgress) {
-            // Upload local guest progress once to newly signed-in account
-            void authFetch('/api/learner/state', {
-              method: 'PUT',
-              body: JSON.stringify(local),
-            }).catch(() => {});
+            void syncLearnerToFirestore({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName || 'Learner',
+              prevSnapshot: null,
+              nextSnapshot: local,
+              createdAtMap: createdAtMapRef.current,
+              writtenXpIds: writtenXpIdsRef.current,
+              writtenEventIds: writtenEventIdsRef.current,
+            })
+              .then(() => {
+                if (!cancelled) {
+                  lastSyncedSnapshotRef.current = local;
+                  setSyncStatus('synced');
+                }
+              })
+              .catch(() => {
+                if (!cancelled) {
+                  setSyncStatus('error');
+                  setSyncError('Progress saved locally. Cloud sync will retry on your next change.');
+                }
+              });
             return local;
           }
+
           if (remoteHasProgress) {
-            return remote;
+            initialSynced = loaded.snapshot;
+            return loaded.snapshot;
           }
           return local;
         });
 
+        lastSyncedSnapshotRef.current = initialSynced;
         hasHydratedRemoteRef.current = true;
         setSyncStatus('synced');
         setSyncError(null);
       } catch (err) {
-        console.error('Cloud hydration error:', err);
+        if (cancelled) return;
+        console.error('Firestore hydration error:', err);
         setSyncStatus('error');
         setSyncError('Progress saved locally. Cloud sync will retry on your next change.');
       }
-    });
-    return () => unsub();
-  }, []);
+    })();
 
-  // Debounced Cloud SQL sync whenever snapshot changes for authenticated user
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, emailVerified]);
+
+  // Debounced diff-only Firestore sync whenever snapshot changes for verified authenticated user
   useEffect(() => {
-    if (!user || !hasHydratedRemoteRef.current) return;
+    if (!authReady || !user || !emailVerified || !hasHydratedRemoteRef.current) return;
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     setSyncStatus('saving');
     syncTimerRef.current = setTimeout(async () => {
       try {
-        const res = await authFetch('/api/learner/state', {
-          method: 'PUT',
-          body: JSON.stringify(snapshot),
+        await syncLearnerToFirestore({
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName || 'Learner',
+          prevSnapshot: lastSyncedSnapshotRef.current,
+          nextSnapshot: snapshot,
+          createdAtMap: createdAtMapRef.current,
+          writtenXpIds: writtenXpIdsRef.current,
+          writtenEventIds: writtenEventIdsRef.current,
         });
-        if (!res.ok) throw new Error('Sync request failed');
+        lastSyncedSnapshotRef.current = snapshot;
         setSyncStatus('synced');
         setSyncError(null);
       } catch (err) {
-        console.error('Cloud sync error:', err);
+        console.error('Firestore sync error:', err);
         setSyncStatus('error');
         setSyncError('Could not reach cloud save right now. Changes are kept locally.');
       }
-    }, 1000);
+    }, 1200);
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
-  }, [snapshot, user]);
+  }, [snapshot, authReady, user, emailVerified]);
 
   const addMinutes = useCallback(
     (prev: LearnerStateSnapshot, delta: number): LearnerStateSnapshot => {
@@ -557,16 +628,22 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setSnapshot(fresh);
     setDismissedSavePrompt(false);
     localStorage.removeItem(STORAGE_KEY);
-    if (user) {
+    if (user && emailVerified) {
       try {
-        await authFetch('/api/learner/reset', { method: 'POST' });
+        await resetLearnerInFirestore(user.uid);
+        createdAtMapRef.current = createdAtMapRef.current[`users/${sanitizeId(user.uid, 128)}`]
+          ? { [`users/${sanitizeId(user.uid, 128)}`]: createdAtMapRef.current[`users/${sanitizeId(user.uid, 128)}`] }
+          : {};
+        writtenXpIdsRef.current.clear();
+        writtenEventIdsRef.current.clear();
+        lastSyncedSnapshotRef.current = null;
         setSyncStatus('synced');
       } catch (err) {
-        console.error('Cloud reset error:', err);
+        console.error('Firestore reset error:', err);
       }
     }
     setRoute({ view: 'onboarding' });
-  }, [user]);
+  }, [user, emailVerified]);
 
   const exportHistoryJson = useCallback(() => {
     return JSON.stringify(snapshot, null, 2);
@@ -606,6 +683,22 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await resetPasswordWithEmail(email);
   }, []);
 
+  const resendVerification = useCallback(async () => {
+    await resendVerificationEmail();
+  }, []);
+
+  const refreshVerificationStatus = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    const verified = Boolean(auth.currentUser?.emailVerified);
+    setEmailVerified(verified);
+    if (verified) {
+      setSyncError(null);
+    }
+    return verified;
+  }, []);
+
   const signOutUser = useCallback(async () => {
     await logOut();
   }, []);
@@ -622,6 +715,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       value={{
         user,
         authReady,
+        emailVerified,
         syncStatus,
         syncError,
         snapshot,
@@ -635,6 +729,8 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         signInEmail,
         signUpEmail,
         sendPasswordReset,
+        resendVerification,
+        refreshVerificationStatus,
         signOutUser,
         completeOnboarding,
         updatePreferences,

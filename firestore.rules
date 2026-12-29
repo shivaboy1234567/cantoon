@@ -1,0 +1,459 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny everything not explicitly matched below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Primitives ─────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id, maxLen) {
+      return id is string && id.size() > 0 && id.size() <= maxLen && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalGoalMinutes(data, key) {
+      return !(key in data) || data[key] == null || (data[key] is int && data[key] in [5, 10, 15, 20]);
+    }
+
+    // Master Gate: confirms parent /users/{userId} exists and belongs to caller.
+    function isParentUserOwner(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // ── Validation Blueprints (Anti-Update-Gap) ───────────────────
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'onboardingCompleted', 'selectedGoal',
+          'experiencePrior', 'activeTrackId', 'dailyGoalMinutes',
+          'streakEnabled', 'streakDays', 'editorFontSize', 'editorTabSize',
+          'editorLineNumbers', 'editorDarkWell', 'reduceMotion',
+          'soundEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'displayName', 'onboardingCompleted', 'selectedGoal',
+          'experiencePrior', 'activeTrackId', 'dailyGoalMinutes',
+          'pendingDailyGoalMinutes', 'pendingGoalEffectiveDate',
+          'streakEnabled', 'streakDays', 'graceDayUsedWeek', 'lastGoalMetDate',
+          'editorFontSize', 'editorTabSize', 'editorLineNumbers',
+          'editorDarkWell', 'reduceMotion', 'soundEnabled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.onboardingCompleted is bool &&
+        data.selectedGoal is string && data.selectedGoal in ['scratch', 'web', 'data', 'app', 'systems'] &&
+        data.experiencePrior is string && data.experiencePrior in ['brand-new', 'basics', 'small-things', 'other-lang'] &&
+        data.activeTrackId is string && data.activeTrackId.size() <= 80 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes in [5, 10, 15, 20] &&
+        isOptionalGoalMinutes(data, 'pendingDailyGoalMinutes') &&
+        isOptionalString(data, 'pendingGoalEffectiveDate', 20) &&
+        data.streakEnabled is bool &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        isOptionalString(data, 'graceDayUsedWeek', 20) &&
+        isOptionalString(data, 'lastGoalMetDate', 20) &&
+        data.editorFontSize is int && data.editorFontSize >= 13 && data.editorFontSize <= 18 &&
+        data.editorTabSize is int && data.editorTabSize in [2, 4] &&
+        data.editorLineNumbers is bool &&
+        data.editorDarkWell is bool &&
+        data.reduceMotion is bool &&
+        data.soundEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConceptProgress(data, userId, conceptId) {
+      return data.keys().hasAll([
+          'ownerId', 'conceptId', 'state',
+          'predictPasses', 'arrangePasses', 'modifyPasses', 'producePasses',
+          'consecutiveMisses', 'totalAttempts', 'unassistedBugFixes',
+          'reviewIntervalIndex', 'recommendedReview', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'conceptId', 'state',
+          'predictPasses', 'arrangePasses', 'modifyPasses', 'producePasses',
+          'firstProducePassAt', 'lastProducePassAt',
+          'consecutiveMisses', 'totalAttempts', 'unassistedBugFixes',
+          'reviewIntervalIndex', 'nextReviewDate', 'recommendedReview',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.conceptId is string && data.conceptId == conceptId && isValidShortId(data.conceptId, 80) &&
+        data.state is string && data.state in ['not-started', 'getting-comfortable', 'practising', 'mastered'] &&
+        data.predictPasses is int && data.predictPasses >= 0 && data.predictPasses <= 100000 &&
+        data.arrangePasses is int && data.arrangePasses >= 0 && data.arrangePasses <= 100000 &&
+        data.modifyPasses is int && data.modifyPasses >= 0 && data.modifyPasses <= 100000 &&
+        data.producePasses is int && data.producePasses >= 0 && data.producePasses <= 100000 &&
+        isOptionalString(data, 'firstProducePassAt', 40) &&
+        isOptionalString(data, 'lastProducePassAt', 40) &&
+        data.consecutiveMisses is int && data.consecutiveMisses >= 0 && data.consecutiveMisses <= 100000 &&
+        data.totalAttempts is int && data.totalAttempts >= 0 && data.totalAttempts <= 100000 &&
+        data.unassistedBugFixes is int && data.unassistedBugFixes >= 0 && data.unassistedBugFixes <= 100000 &&
+        data.reviewIntervalIndex is int && data.reviewIntervalIndex >= 0 && data.reviewIntervalIndex <= 10 &&
+        isOptionalString(data, 'nextReviewDate', 20) &&
+        data.recommendedReview is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.keys().hasAll(['ownerId', 'lessonId', 'completed', 'currentStepIndex', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'lessonId', 'completed', 'currentStepIndex', 'completedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.lessonId is string && data.lessonId == lessonId && isValidShortId(data.lessonId, 80) &&
+        data.completed is bool &&
+        data.currentStepIndex is int && data.currentStepIndex >= 0 && data.currentStepIndex <= 200 &&
+        isOptionalString(data, 'completedAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProjectMilestone(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'milestoneId',
+          'visiblePassed', 'hiddenPassed', 'selfMarkedExplored', 'savedCode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'projectId', 'milestoneId',
+          'visiblePassed', 'hiddenPassed', 'selfMarkedExplored', 'savedCode',
+          'verifiedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        isValidShortId(data.projectId, 80) &&
+        isValidShortId(data.milestoneId, 80) &&
+        data.visiblePassed is bool &&
+        data.hiddenPassed is bool &&
+        data.selfMarkedExplored is bool &&
+        data.savedCode is string && data.savedCode.size() <= 12000 &&
+        isOptionalString(data, 'verifiedAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidXpLedgerEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'ownerId', 'eventId', 'source', 'label',
+          'amount', 'creditMultiplier', 'createdAtIso', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'eventId', 'source', 'label',
+          'amount', 'creditMultiplier', 'createdAtIso', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.eventId is string && data.eventId == entryId && isValidShortId(data.eventId, 120) &&
+        data.source is string && data.source.size() <= 80 &&
+        data.label is string && data.label.size() <= 160 &&
+        data.amount is int && data.amount >= 0 && data.amount <= 500 &&
+        data.creditMultiplier is number && data.creditMultiplier >= 0 && data.creditMultiplier <= 1 &&
+        data.createdAtIso is string && data.createdAtIso.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDailyMinutes(data, userId, dateKey) {
+      return data.keys().hasAll(['ownerId', 'date', 'minutes', 'goalMinutesSnapshot', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'date', 'minutes', 'goalMinutesSnapshot', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.date is string && data.date == dateKey && data.date.size() <= 20 &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.minutes is number && data.minutes >= 0 && data.minutes <= 1440 &&
+        data.goalMinutesSnapshot is int && data.goalMinutesSnapshot in [5, 10, 15, 20] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUnitSkip(data, userId, unitId) {
+      return data.keys().hasAll(['ownerId', 'unitId', 'passed', 'failedLaterFirstTwo', 'attemptedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'unitId', 'passed', 'failedLaterFirstTwo', 'attemptedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.unitId is string && data.unitId == unitId && isValidShortId(data.unitId, 80) &&
+        data.passed is bool &&
+        data.failedLaterFirstTwo is bool &&
+        data.attemptedAt is string && data.attemptedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLearningEvent(data, userId, eventId) {
+      return data.keys().hasAll(['ownerId', 'eventId', 'eventType', 'metadata', 'createdAtIso', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'eventId', 'eventType', 'conceptId', 'metadata', 'createdAtIso', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.eventId is string && data.eventId == eventId && isValidShortId(data.eventId, 120) &&
+        data.eventType is string && data.eventType in [
+          'exercise_attempted', 'hint_opened', 'refresher_shown',
+          'spaced_review_completed', 'unit_skip_attempted',
+          'project_milestone_checked', 'xp_ledger_written', 'system_timeout'
+        ] &&
+        isOptionalString(data, 'conceptId', 80) &&
+        data.metadata is map && data.metadata.size() <= 16 &&
+        data.createdAtIso is string && data.createdAtIso.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // ── /users/{userId} (Non-PII Profile & Preferences) ───────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'onboardingCompleted', 'selectedGoal',
+          'experiencePrior', 'activeTrackId', 'dailyGoalMinutes',
+          'pendingDailyGoalMinutes', 'pendingGoalEffectiveDate',
+          'streakEnabled', 'streakDays', 'graceDayUsedWeek', 'lastGoalMetDate',
+          'editorFontSize', 'editorTabSize', 'editorLineNumbers',
+          'editorDarkWell', 'reduceMotion', 'soundEnabled', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // ── /users/{userId}/private/{docId} (Strict PII Isolation) ──
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && docId == 'info' && isOwner(userId);
+      }
+
+      // ── /users/{userId}/concepts/{conceptId} ────────────────────
+      match /concepts/{conceptId} {
+        allow get: if isValidId(userId) && isValidShortId(conceptId, 80) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(conceptId, 80) &&
+          isOwner(userId) &&
+          isValidConceptProgress(incoming(), userId, conceptId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(conceptId, 80) &&
+          isOwner(userId) &&
+          isValidConceptProgress(incoming(), userId, conceptId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().conceptId == existing().conceptId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'state', 'predictPasses', 'arrangePasses', 'modifyPasses', 'producePasses',
+            'firstProducePassAt', 'lastProducePassAt',
+            'consecutiveMisses', 'totalAttempts', 'unassistedBugFixes',
+            'reviewIntervalIndex', 'nextReviewDate', 'recommendedReview', 'updatedAt'
+          ]) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(conceptId, 80) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/lessons/{lessonId} ──────────────────────
+      match /lessons/{lessonId} {
+        allow get: if isValidId(userId) && isValidShortId(lessonId, 80) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(lessonId, 80) &&
+          isOwner(userId) &&
+          isValidLessonProgress(incoming(), userId, lessonId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(lessonId, 80) &&
+          isOwner(userId) &&
+          isValidLessonProgress(incoming(), userId, lessonId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().lessonId == existing().lessonId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'completed', 'currentStepIndex', 'completedAt', 'updatedAt'
+          ]) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(lessonId, 80) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/projects/{projectDocId} ─────────────────
+      match /projects/{projectDocId} {
+        allow get: if isValidId(userId) && isValidId(projectDocId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(projectDocId) &&
+          isOwner(userId) &&
+          isValidProjectMilestone(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(projectDocId) &&
+          isOwner(userId) &&
+          isValidProjectMilestone(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().milestoneId == existing().milestoneId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'visiblePassed', 'hiddenPassed', 'selfMarkedExplored',
+            'savedCode', 'verifiedAt', 'updatedAt'
+          ]) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(projectDocId) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/xpLedger/{entryId} (Append-Only) ────────
+      match /xpLedger/{entryId} {
+        allow get: if isValidId(userId) && isValidShortId(entryId, 120) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(entryId, 120) &&
+          isOwner(userId) &&
+          isValidXpLedgerEntry(incoming(), userId, entryId) &&
+          incoming().createdAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(entryId, 120) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/dailyMinutes/{dateKey} ──────────────────
+      match /dailyMinutes/{dateKey} {
+        allow get: if isValidId(userId) && isValidShortId(dateKey, 20) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(dateKey, 20) &&
+          isOwner(userId) &&
+          isValidDailyMinutes(incoming(), userId, dateKey) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(dateKey, 20) &&
+          isOwner(userId) &&
+          isValidDailyMinutes(incoming(), userId, dateKey) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().date == existing().date &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'minutes', 'goalMinutesSnapshot', 'updatedAt'
+          ]) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(dateKey, 20) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/unitSkips/{unitId} ──────────────────────
+      match /unitSkips/{unitId} {
+        allow get: if isValidId(userId) && isValidShortId(unitId, 80) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(unitId, 80) &&
+          isOwner(userId) &&
+          isValidUnitSkip(incoming(), userId, unitId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(unitId, 80) &&
+          isOwner(userId) &&
+          isValidUnitSkip(incoming(), userId, unitId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().unitId == existing().unitId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'passed', 'failedLaterFirstTwo', 'attemptedAt', 'updatedAt'
+          ]) &&
+          isParentUserOwner(userId);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(unitId, 80) && isOwner(userId);
+      }
+
+      // ── /users/{userId}/events/{eventId} (Append-Only) ──────────
+      match /events/{eventId} {
+        allow get: if isValidId(userId) && isValidShortId(eventId, 120) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidShortId(eventId, 120) &&
+          isOwner(userId) &&
+          isValidLearningEvent(incoming(), userId, eventId) &&
+          incoming().createdAt == request.time &&
+          isParentUserOwner(userId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidShortId(eventId, 120) && isOwner(userId);
+      }
+    }
+  }
+}
