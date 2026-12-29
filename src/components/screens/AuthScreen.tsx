@@ -19,18 +19,47 @@ import { BrandMark, PipMascot, PipSpeechBubble } from '../shared/Primitives.tsx'
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
+const GoogleMark: React.FC = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3c-1.07.72-2.45 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.25v3.1A12 12 0 0 0 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.25 14.27a7.21 7.21 0 0 1 0-4.54v-3.1H1.25a12 12 0 0 0 0 10.74l4-3.1Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.76c1.76 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.25 6.63l4 3.1c.95-2.85 3.61-4.97 6.75-4.97Z"
+    />
+  </svg>
+);
+
 export const AuthScreen: React.FC<{
   returnTab: NavTab;
   initialMode?: 'signin' | 'signup';
 }> = ({ returnTab, initialMode = 'signup' }) => {
-  const { setRoute, signInEmail, signUpEmail, sendPasswordReset, user } = useLearner();
+  const { setRoute, signInEmail, signInGoogle, signUpEmail, sendPasswordReset, user } = useLearner();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -43,16 +72,43 @@ export const AuthScreen: React.FC<{
     }
   }, [user, returnTab, setRoute]);
 
+  const busy = submitting || googleBusy || Boolean(successMsg);
+
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError(null);
+    setInfoMsg(null);
     setResetSent(false);
     setSuccessMsg(null);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setInfoMsg(null);
+    setResetSent(false);
+    setGoogleBusy(true);
+    try {
+      await signInGoogle();
+      setSuccessMsg('Signed in with Google! Taking you to your workspace…');
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setInfoMsg(formatAuthError(err).message);
+      } else {
+        setError(formatAuthError(err).message);
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setInfoMsg(null);
     setResetSent(false);
 
     const trimmedEmail = email.trim();
@@ -103,7 +159,7 @@ export const AuthScreen: React.FC<{
   const bubbleCopy = successMsg
     ? successMsg
     : mode === 'signup'
-      ? 'Setup complete! Save your plan with a cozy Cantoon account.'
+      ? 'Setup complete! Continue with Google or create your cozy Cantoon account.'
       : mode === 'signin'
         ? 'Welcome back! Ready to jump right back into Python?'
         : 'No worries — we will email you a link to reset your password.';
@@ -111,7 +167,7 @@ export const AuthScreen: React.FC<{
   const bubbleTone = successMsg ? 'leaf' : mode === 'signup' ? 'sky' : mode === 'signin' ? 'sun' : 'peach';
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#FCF7EE]">
       {/* Minimal Warm Header */}
       <header className="h-[68px] px-4 sm:px-8 flex items-center justify-between gap-4 border-b-[1.5px] border-[#EAE1D3] bg-[#FFFDF9] sticky top-0 z-20">
         <div className="flex items-center gap-2.5 shrink-0">
@@ -124,30 +180,30 @@ export const AuthScreen: React.FC<{
         <button
           type="button"
           onClick={() => setRoute({ view: 'app', tab: returnTab })}
-          className="text-xs font-bold text-[#766D64] hover:text-[#2B2623] whitespace-nowrap"
+          className="text-xs font-bold text-[#766D64] hover:text-[#2B2623] whitespace-nowrap px-2 py-1.5 rounded-[10px] hover:bg-[#F4EDE0] transition-colors"
         >
           Skip for now
         </button>
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-[920px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-8 lg:gap-12 items-center">
+        <div className="w-full max-w-[940px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_430px] gap-8 lg:gap-12 items-center">
           {/* Left: Friendly Welcome Stage */}
           <div className="space-y-6 text-center lg:text-left">
-            <div className="flex flex-col sm:flex-row lg:flex-col items-center lg:items-start gap-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
               <PipMascot
                 mood={successMsg ? 'celebrate' : mode === 'reset' ? 'think' : 'wave'}
-                size={96}
+                size={92}
                 ring
                 className={successMsg ? 'animate-cantoon-wiggle' : 'animate-cantoon-float'}
               />
-              <PipSpeechBubble direction="left" tone={bubbleTone} className="max-w-[380px]">
+              <PipSpeechBubble direction="left" tone={bubbleTone} className="max-w-[300px] text-left">
                 <p className="text-sm font-bold leading-snug">{bubbleCopy}</p>
               </PipSpeechBubble>
             </div>
 
-            <div className="space-y-2">
-              <h1 className="font-display text-[30px] sm:text-[38px] font-semibold leading-tight text-[#2B2623]">
+            <div className="space-y-2.5">
+              <h1 className="font-display text-[32px] sm:text-[40px] font-semibold leading-[1.12] text-[#2B2623] tracking-tight">
                 {mode === 'signup'
                   ? 'Keep your coding journey safe.'
                   : mode === 'signin'
@@ -155,28 +211,31 @@ export const AuthScreen: React.FC<{
                     : 'Reset your password.'}
               </h1>
               <p className="text-[15px] font-semibold text-[#5C554E] leading-relaxed max-w-[44ch] mx-auto lg:mx-0">
-                One custom Cantoon account saves your Unit 1 lessons, all 8 concept mini-games, daily goal, and skill map.
+                Save your Unit 1 lessons, all 8 concept mini-games, daily goal, and skill map across devices.
               </p>
             </div>
 
             <div className="hidden sm:grid grid-cols-3 gap-3 max-w-[460px] mx-auto lg:mx-0">
-              <div className="rounded-[18px] bg-[#EAF9F1] border-[1.5px] border-[#8CD9B2] p-3 text-left">
+              <div className="rounded-[20px] bg-[#EAF9F1] border-[1.5px] border-b-[3px] border-[#8CD9B2] border-b-[#69C598] p-3.5 text-left">
                 <ShieldCheck className="w-4 h-4 text-[#176642]" aria-hidden="true" />
                 <div className="mt-1.5 text-xs font-extrabold text-[#176642]">Cloud synced</div>
+                <div className="text-[11px] font-semibold text-[#176642]/80">Always backed up</div>
               </div>
-              <div className="rounded-[18px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] p-3 text-left">
+              <div className="rounded-[20px] bg-[#ECF6FF] border-[1.5px] border-b-[3px] border-[#9ED0F7] border-b-[#78BCEF] p-3.5 text-left">
                 <Gamepad2 className="w-4 h-4 text-[#165482]" aria-hidden="true" />
                 <div className="mt-1.5 text-xs font-extrabold text-[#165482]">8 mini-games</div>
+                <div className="text-[11px] font-semibold text-[#165482]/80">Unit 1 mastery</div>
               </div>
-              <div className="rounded-[18px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] p-3 text-left">
+              <div className="rounded-[20px] bg-[#FFF8DC] border-[1.5px] border-b-[3px] border-[#F2D377] border-b-[#DFBA4D] p-3.5 text-left">
                 <Sparkles className="w-4 h-4 text-[#745000]" aria-hidden="true" />
                 <div className="mt-1.5 text-xs font-extrabold text-[#745000]">Private &amp; calm</div>
+                <div className="text-[11px] font-semibold text-[#745000]/80">No spam ever</div>
               </div>
             </div>
           </div>
 
           {/* Right: Custom Cantoon Auth Card */}
-          <section className="cantoon-card p-6 sm:p-7 space-y-5 w-full">
+          <section className="cantoon-card p-6 sm:p-7 space-y-5 w-full shadow-[0_8px_28px_rgba(43,38,35,0.06)]">
             {mode !== 'reset' ? (
               <div
                 className="grid grid-cols-2 p-1 rounded-[16px] bg-[#F4EDE0] border-[1.5px] border-[#EAE1D3] gap-1"
@@ -221,6 +280,29 @@ export const AuthScreen: React.FC<{
               </button>
             )}
 
+            {/* Continue with Google */}
+            {mode !== 'reset' && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleGoogleSignIn()}
+                  className="w-full h-[50px] px-4 rounded-[16px] bg-white hover:bg-[#FFFDF9] active:translate-y-[1px] border-[1.5px] border-b-[3px] border-[#E2D7C6] border-b-[#CFC0AB] text-[#2B2623] text-sm font-extrabold inline-flex items-center justify-center gap-2.5 transition-all disabled:opacity-60"
+                >
+                  <GoogleMark />
+                  <span>{googleBusy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                </button>
+
+                <div className="relative flex items-center gap-3" aria-hidden="true">
+                  <div className="h-[1.5px] flex-1 bg-[#F1E9DC]" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#9A8F82]">
+                    or with email
+                  </span>
+                  <div className="h-[1.5px] flex-1 bg-[#F1E9DC]" />
+                </div>
+              </>
+            )}
+
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
               {mode === 'signup' && (
                 <div className="space-y-1.5">
@@ -239,7 +321,7 @@ export const AuthScreen: React.FC<{
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Maya"
-                      disabled={submitting || Boolean(successMsg)}
+                      disabled={busy}
                       className="w-full h-12 pl-10 pr-4 rounded-[14px] bg-[#FCF7EE] border-[1.5px] border-[#E2D7C6] focus:bg-white focus:border-[#2558E5] text-sm font-semibold text-[#2B2623] placeholder:text-[#A69B8E] transition-colors"
                     />
                   </div>
@@ -262,7 +344,7 @@ export const AuthScreen: React.FC<{
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    disabled={submitting || Boolean(successMsg)}
+                    disabled={busy}
                     className="w-full h-12 pl-10 pr-4 rounded-[14px] bg-[#FCF7EE] border-[1.5px] border-[#E2D7C6] focus:bg-white focus:border-[#2558E5] text-sm font-semibold text-[#2B2623] placeholder:text-[#A69B8E] transition-colors"
                   />
                 </div>
@@ -296,7 +378,7 @@ export const AuthScreen: React.FC<{
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
-                      disabled={submitting || Boolean(successMsg)}
+                      disabled={busy}
                       className="w-full h-12 pl-10 pr-11 rounded-[14px] bg-[#FCF7EE] border-[1.5px] border-[#E2D7C6] focus:bg-white focus:border-[#2558E5] text-sm font-semibold text-[#2B2623] placeholder:text-[#A69B8E] transition-colors"
                     />
                     <button
@@ -324,6 +406,15 @@ export const AuthScreen: React.FC<{
                 </div>
               )}
 
+              {infoMsg && (
+                <div
+                  role="status"
+                  className="rounded-[14px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3.5 py-2.5 text-xs font-bold text-[#745000] leading-relaxed animate-cantoon-pop"
+                >
+                  {infoMsg}
+                </div>
+              )}
+
               {resetSent && (
                 <div
                   role="status"
@@ -346,7 +437,7 @@ export const AuthScreen: React.FC<{
 
               <button
                 type="submit"
-                disabled={submitting || Boolean(successMsg)}
+                disabled={busy}
                 className="cantoon-btn-primary w-full py-3.5 px-5 text-[15px] inline-flex items-center justify-center gap-2 min-h-[50px] disabled:opacity-60"
               >
                 <span>
@@ -362,7 +453,18 @@ export const AuthScreen: React.FC<{
               </button>
             </form>
 
-            <div className="pt-3 border-t border-[#F4EDE0] text-center">
+            <div className="pt-3 border-t border-[#F4EDE0] flex flex-col items-center gap-2 text-center">
+              {mode !== 'reset' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}
+                  className="text-xs font-bold text-[#2558E5] hover:underline"
+                >
+                  {mode === 'signup'
+                    ? 'Already have an account? Sign in'
+                    : 'New to Cantoon? Create an account'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setRoute({ view: 'app', tab: returnTab })}

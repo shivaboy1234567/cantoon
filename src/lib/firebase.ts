@@ -1,8 +1,10 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
   sendPasswordResetEmail,
   sendEmailVerification,
   updateProfile,
@@ -78,6 +80,13 @@ async function testConnection() {
 }
 void testConnection();
 
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export async function signInWithGoogle() {
+  return signInWithPopup(auth, googleProvider);
+}
+
 export async function signInWithEmail(email: string, password: string) {
   return signInWithEmailAndPassword(auth, email.trim(), password);
 }
@@ -129,10 +138,17 @@ export function formatAuthError(err: unknown): { message: string; isProviderDisa
       return { message: 'Too many attempts. Wait a moment and try again.' };
     case 'auth/network-request-failed':
       return { message: 'Network error. Check your connection and try again.' };
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return { message: 'Google sign-in was cancelled. You can try again whenever you are ready.' };
+    case 'auth/popup-blocked':
+      return { message: 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.' };
+    case 'auth/account-exists-with-different-credential':
+      return { message: 'An account already exists with this email using a different sign-in method.' };
     case 'auth/operation-not-allowed':
       return {
         message:
-          'Email & password sign-in is not turned on yet for this project. Enable it in Firebase Console → Authentication → Sign-in method, or continue locally for now.',
+          'This sign-in method is not turned on yet for this project. Enable it in Firebase Console → Authentication → Sign-in method, or continue locally for now.',
         isProviderDisabled: true,
       };
     default:

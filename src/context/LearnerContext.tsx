@@ -6,6 +6,7 @@ import {
   resendVerificationEmail,
   resetPasswordWithEmail,
   signInWithEmail,
+  signInWithGoogle,
   signUpWithEmail,
 } from '../lib/firebase.ts';
 import {
@@ -85,6 +86,7 @@ interface LearnerContextValue {
   signIn: () => void;
   openAuthScreen: (returnTab?: ActiveRoute extends never ? never : 'home' | 'learn' | 'practice' | 'projects' | 'profile', initialMode?: 'signin' | 'signup') => void;
   signInEmail: (email: string, password: string) => Promise<void>;
+  signInGoogle: () => Promise<void>;
   signUpEmail: (name: string, email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   resendVerification: () => Promise<void>;
@@ -675,6 +677,10 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await signInWithEmail(email, password);
   }, []);
 
+  const signInGoogle = useCallback(async () => {
+    await signInWithGoogle();
+  }, []);
+
   const signUpEmail = useCallback(async (name: string, email: string, password: string) => {
     await signUpWithEmail(name, email, password);
   }, []);
@@ -727,6 +733,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         signIn,
         openAuthScreen,
         signInEmail,
+        signInGoogle,
         signUpEmail,
         sendPasswordReset,
         resendVerification,
