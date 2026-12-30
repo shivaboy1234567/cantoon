@@ -3,12 +3,15 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Gamepad2,
   HelpCircle,
   RefreshCw,
+  RotateCcw,
   Shuffle,
   X,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
+import { getConceptGame } from '../../data/conceptGames.ts';
 import { getConceptById, getLessonById } from '../../data/curriculum.ts';
 import { fetchAvailableRuntimes, sandboxExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { hintCreditMultiplierForMaxTier } from '../../engine/mastery.ts';
@@ -54,6 +57,11 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const [printMode, setPrintMode] = useState<'word' | 'var' | 'both'>('word');
   const [inputStage, setInputStage] = useState<'raw' | 'oops' | 'int'>('raw');
   const [sampleInput, setSampleInput] = useState<'7' | '5' | '12'>('7');
+  const [branchGuess, setBranchGuess] = useState<2 | 7 | 9>(2);
+  const [loopMode, setLoopMode] = useState<'for' | 'while'>('for');
+  const [loopStep, setLoopStep] = useState<number>(0);
+  const [fnInput, setFnInput] = useState<3 | 5 | 8>(5);
+  const [fnMode, setFnMode] = useState<'return' | 'print'>('return');
   const [placedTokenIds, setPlacedTokenIds] = useState<string[]>([]);
   const [codeValue, setCodeValue] = useState('');
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
@@ -75,7 +83,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const firstActionAtRef = useRef<number>(Date.now());
   const sessionIdRef = useRef<string>(`${Date.now()}`);
 
-  const step = lesson?.steps[stepIdx];
+  const safeStepIdx = lesson ? Math.min(stepIdx, Math.max(0, lesson.steps.length - 1)) : 0;
+  const step = lesson?.steps[safeStepIdx];
 
   useEffect(() => {
     if (!step) return;
@@ -84,6 +93,11 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     setPrintMode('word');
     setInputStage('raw');
     setSampleInput('7');
+    setBranchGuess(2);
+    setLoopMode('for');
+    setLoopStep(0);
+    setFnInput(5);
+    setFnMode('return');
     setPlacedTokenIds([]);
     setExecResult(null);
     setWhyChoice(null);
@@ -307,13 +321,13 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   };
 
   const handleNextStep = () => {
-    const isLast = stepIdx === lesson.steps.length - 1;
-    markLessonStep(lesson.id, stepIdx + 1, isLast, 0.7);
+    const isLast = safeStepIdx === lesson.steps.length - 1;
+    markLessonStep(lesson.id, safeStepIdx + 1, isLast, 0.7);
     if (isLast) {
       setCompletedSummary(true);
     } else {
       setUseAltVariant(false);
-      setStepIdx((i) => i + 1);
+      setStepIdx((i) => Math.min(lesson.steps.length - 1, i + 1));
     }
   };
 
@@ -336,9 +350,18 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   }, []);
 
   if (completedSummary) {
+    const matchingGames = Array.from(
+      new Map(
+        lesson.conceptIds
+          .map((cid) => getConceptGame(cid))
+          .filter((g): g is NonNullable<typeof g> => Boolean(g))
+          .map((g) => [g.gameId, g]),
+      ).values(),
+    );
+
     return (
       <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-[520px] cantoon-card p-7 sm:p-9 text-center space-y-6 animate-cantoon-pop">
+        <div className="w-full max-w-[540px] cantoon-card p-7 sm:p-9 text-center space-y-6 animate-cantoon-pop">
           <div className="mx-auto w-fit rounded-[28px] bg-[#EAF9F1] border-[1.5px] border-[#8CD9B2] p-3">
             <PipMascot mood="celebrate" size={112} decorative className="animate-cantoon-float" />
           </div>
@@ -375,6 +398,50 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             </div>
           </div>
 
+          {matchingGames.length > 0 && (
+            <div className="text-left space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#5C554E]">
+                <Gamepad2 className="w-4 h-4 text-[#165482]" aria-hidden="true" />
+                <span>Optional mini-game practice for this lesson</span>
+              </div>
+              <div className="space-y-2">
+                {matchingGames.map((g) => (
+                  <div
+                    key={g.gameId}
+                    className="rounded-[16px] bg-[#FCF7EE] border-[1.5px] border-[#EAE1D3] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-display text-sm font-semibold text-[#2B2623]">
+                          {g.title}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#766D64]">
+                          {g.mechanicLabel} · ~{g.estimatedMinutes}m
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-[#5C554E] mt-0.5 leading-snug">
+                        Reinforce what you just practiced: {g.tagline}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRoute({
+                          view: 'concept-game',
+                          conceptId: g.conceptId,
+                          returnTab,
+                        })
+                      }
+                      className="cantoon-btn-soft px-3.5 py-2 text-xs whitespace-nowrap shrink-0 self-start sm:self-center text-[#165482]"
+                    >
+                      Play {g.title}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!user && (
             <div className="rounded-[18px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] p-4 text-left space-y-2.5">
               <p className="font-display text-base font-semibold text-[#165482]">
@@ -406,9 +473,17 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   }
 
   const isCodeMode = step.mode === 'modify' || step.mode === 'write' || step.mode === 'debug';
-  const progressPct = Math.round(((stepIdx + 1) / lesson.steps.length) * 100);
+  const progressPct = Math.round(((safeStepIdx + 1) / lesson.steps.length) * 100);
   const concept = getConceptById(step.conceptId);
   const errorLine = execResult?.kind === 'syntax-error' ? execResult.line : null;
+  const stepTypeLabel =
+    step.kind === 'hook'
+      ? 'Warm-up'
+      : step.kind === 'discover'
+        ? 'Discover'
+        : step.mode
+          ? step.mode.charAt(0).toUpperCase() + step.mode.slice(1)
+          : 'Practice';
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -417,7 +492,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
         <button
           type="button"
           onClick={() => {
-            markLessonStep(lesson.id, stepIdx, false, 0.2);
+            markLessonStep(lesson.id, safeStepIdx, false, 0.2);
             setRoute({ view: 'app', tab: returnTab });
           }}
           className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[12px] text-xs sm:text-sm font-bold text-[#5C554E] hover:bg-[#F4EDE0] min-h-[40px] whitespace-nowrap"
@@ -434,11 +509,11 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
           <ProgressPill
             percent={progressPct}
             tone="mint"
-            label={`Lesson progress: step ${stepIdx + 1} of ${lesson.steps.length}`}
+            label={`Lesson progress: step ${safeStepIdx + 1} of ${lesson.steps.length}`}
             size="md"
           />
           <span className="text-xs font-bold text-[#5C554E] tabular-nums whitespace-nowrap">
-            {stepIdx + 1}/{lesson.steps.length}
+            {safeStepIdx + 1}/{lesson.steps.length}
           </span>
         </div>
 
@@ -501,18 +576,24 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                   ? 'You got it! Ready for the next step?'
                   : step.discoverPrintMode
                     ? 'Tap all three modes to see quotes vs variables in action.'
-                    : step.kind === 'discover'
-                      ? 'Try swapping the value to watch what happens.'
-                      : step.mode === 'arrange'
-                        ? 'Snap the lines in order from top to bottom.'
-                        : 'Take a guess — mistakes help it stick.'}
+                    : step.discoverBranchMode
+                      ? 'Test different guesses to see which branch wins first.'
+                      : step.discoverLoopMode
+                        ? 'Step through the loop to watch the counter and stop check.'
+                        : step.discoverFunctionMode
+                          ? 'Compare return vs print to see what leaves the function.'
+                          : step.kind === 'discover'
+                            ? 'Try swapping the value to watch what happens.'
+                            : step.mode === 'arrange'
+                              ? 'Snap the lines in order from top to bottom.'
+                              : 'Take a guess — mistakes help it stick.'}
               </PipSpeechBubble>
             </div>
 
             <div className="cantoon-card p-6 sm:p-8 space-y-5">
               <div>
                 <p className="text-xs font-bold text-[#165482]">
-                  Step {stepIdx + 1} · {step.kind === 'hook' ? 'Warm-up' : step.kind === 'discover' ? 'Discover' : step.mode === 'arrange' ? 'Arrange' : 'Predict'}
+                  Step {safeStepIdx + 1} · {stepTypeLabel}
                 </p>
                 <h1 className="font-display mt-1.5 text-[24px] sm:text-[26px] font-semibold text-[#2B2623]">
                   {step.title}
@@ -774,6 +855,359 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                 );
               })()}
 
+              {/* DISCOVER Interactive if / elif / else Branch Explorer */}
+              {step.kind === 'discover' && step.discoverBranchMode && (() => {
+                const secret = 7;
+                const branch = branchGuess < secret ? 'if' : branchGuess > secret ? 'elif' : 'else';
+                const rows = [
+                  {
+                    id: 'if' as const,
+                    cond: `if guess < ${secret}:`,
+                    action: 'print("higher")',
+                    status: branchGuess < secret ? 'True — runs!' : 'False',
+                    active: branch === 'if',
+                  },
+                  {
+                    id: 'elif' as const,
+                    cond: `elif guess > ${secret}:`,
+                    action: 'print("lower")',
+                    status:
+                      branch === 'if'
+                        ? 'Skipped'
+                        : branchGuess > secret
+                          ? 'True — runs!'
+                          : 'False',
+                    active: branch === 'elif',
+                  },
+                  {
+                    id: 'else' as const,
+                    cond: 'else:',
+                    action: 'print("correct")',
+                    status: branch === 'else' ? 'Runs as fallback!' : 'Skipped',
+                    active: branch === 'else',
+                  },
+                ];
+                const outText = branch === 'if' ? 'higher' : branch === 'elif' ? 'lower' : 'correct';
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-[#5C554E]">Pick guess:</span>
+                      {([2, 7, 9] as const).map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => setBranchGuess(g)}
+                          className={`px-3.5 py-1.5 rounded-[12px] border-[1.5px] border-b-[2px] font-mono text-xs font-bold transition-colors ${
+                            branchGuess === g
+                              ? 'bg-[#2558E5] border-[#1D49C4] border-b-[#153796] text-white'
+                              : 'bg-white border-[#E2D7C6] border-b-[#CFC1AD] text-[#2B2623] hover:bg-[#ECF6FF]'
+                          }`}
+                        >
+                          guess = {g}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="rounded-[20px] bg-[#192130] border-[1.5px] border-b-[3px] border-[#2C374C] border-b-[#121826] p-4 sm:p-5 space-y-2.5">
+                      <div className="font-mono text-xs text-[#9AA5B4]">
+                        secret = {secret} &nbsp;|&nbsp; guess = {branchGuess}
+                      </div>
+                      <div className="space-y-1.5">
+                        {rows.map((r) => (
+                          <div
+                            key={r.id}
+                            className={`rounded-[12px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 border ${
+                              r.active
+                                ? 'bg-[#176642]/35 border-[#86E3B7]/70'
+                                : 'bg-[#222C3F]/70 border-transparent opacity-65'
+                            }`}
+                          >
+                            <div className="font-mono text-xs sm:text-sm text-[#E9EEF5]">
+                              <div>{renderHighlightedLine(r.cond, 0, true)}</div>
+                              <div className="pl-4">{renderHighlightedLine(r.action, 1, true)}</div>
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                r.active
+                                  ? 'bg-[#176642] text-[#EAF9F1]'
+                                  : r.status === 'Skipped'
+                                    ? 'bg-[#2C374C] text-[#9AA5B4]'
+                                    : 'bg-[#7A3015] text-[#FFF1E8]'
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="pt-2.5 border-t border-[#2C374C] flex items-center justify-between gap-3">
+                        <span className="text-[11px] font-mono text-[#9AA5B4]">Output on screen:</span>
+                        <span
+                          key={branchGuess}
+                          className="px-3.5 py-1.5 rounded-[12px] bg-[#176642] text-[#EAF9F1] font-mono text-sm font-bold animate-cantoon-pop"
+                        >
+                          {outText}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] px-4 py-3 text-xs sm:text-sm font-semibold text-[#165482] leading-relaxed">
+                      Python checks <code className="font-mono font-bold">if</code>, then{' '}
+                      <code className="font-mono font-bold">elif</code>, then{' '}
+                      <code className="font-mono font-bold">else</code> from top to bottom. Only the{' '}
+                      <strong>first True</strong> branch runs — everything below it is skipped.
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
+                    >
+                      <span>Got it, let me try</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {/* DISCOVER Interactive for vs while Loop Stepper */}
+              {step.kind === 'discover' && step.discoverLoopMode && (() => {
+                const maxTurns = 3;
+                const currentCount = loopStep;
+                const total = loopStep === 0 ? 0 : (loopStep * (loopStep + 1)) / 2;
+                const isDone = loopStep >= maxTurns;
+                const codeLines =
+                  loopMode === 'for'
+                    ? ['total = 0', 'for i in range(1, 4):', '    total = total + i', 'print(total)']
+                    : [
+                        'count = 1',
+                        'total = 0',
+                        'while count <= 3:',
+                        '    total = total + count',
+                        '    count = count + 1',
+                        'print(total)',
+                      ];
+                const nextCheckVal = loopStep + 1;
+                const whileCheckLabel = isDone
+                  ? `count = ${nextCheckVal} → ${nextCheckVal} <= 3 is False (stop)`
+                  : `count = ${nextCheckVal} → ${nextCheckVal} <= 3 is True (run)`;
+                return (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="tablist" aria-label="Compare for and while loops">
+                      {[
+                        { id: 'for' as const, label: 'for i in range(1, 4)', badge: 'Fixed count (stops before 4)' },
+                        { id: 'while' as const, label: 'while count <= 3', badge: 'Runs while condition is True' },
+                      ].map((tab) => {
+                        const active = loopMode === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => {
+                              setLoopMode(tab.id);
+                              setLoopStep(0);
+                            }}
+                            className={`rounded-[16px] border-[1.5px] border-b-[3px] px-3.5 py-3 text-left transition-all ${
+                              active
+                                ? 'bg-[#FFF8DC] border-[#EAC760] border-b-[#D5AE3C] text-[#5C3D00]'
+                                : 'bg-[#FCF7EE] border-[#EAE1D3] border-b-[#DDD0BD] text-[#5C554E] hover:bg-white'
+                            }`}
+                          >
+                            <div className="font-mono text-xs font-extrabold">{tab.label}</div>
+                            <div className="text-[11px] font-semibold opacity-80 mt-0.5">{tab.badge}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="rounded-[20px] bg-[#192130] border-[1.5px] border-b-[3px] border-[#2C374C] border-b-[#121826] p-4 sm:p-5 space-y-3">
+                      <div className="font-mono text-xs sm:text-sm space-y-0.5">
+                        {codeLines.map((ln, idx) => renderHighlightedLine(ln, idx, true))}
+                      </div>
+
+                      <div className="pt-3 border-t border-[#2C374C] flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                          <span className="px-2.5 py-1 rounded-[10px] bg-[#2C374C] text-[#CFE0FF] font-bold tabular-nums">
+                            {loopMode === 'for' ? 'i' : 'count'} = {loopStep === 0 ? 'ready' : currentCount}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-[10px] bg-[#176642] text-[#EAF9F1] font-bold tabular-nums">
+                            total = {total}
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                            isDone ? 'bg-[#7A3015] text-[#FFF1E8]' : 'bg-[#2C374C] text-[#FFE89E]'
+                          }`}
+                        >
+                          {loopMode === 'for'
+                            ? isDone
+                              ? 'range(1, 4) finished → prints 6'
+                              : `Turn ${loopStep + 1} of 3 ready`
+                            : whileCheckLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setLoopStep((s) => Math.min(maxTurns, s + 1))}
+                        disabled={isDone}
+                        className="cantoon-btn-butter inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50 min-h-[42px]"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isDone ? 'Loop stopped' : `Run turn ${loopStep + 1}`}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLoopStep(0)}
+                        className="cantoon-btn-soft inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs min-h-[42px]"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Reset loop</span>
+                      </button>
+                    </div>
+
+                    <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] px-4 py-3 text-xs sm:text-sm font-semibold text-[#165482] leading-relaxed">
+                      {loopMode === 'for' ? (
+                        <>
+                          Use <code className="font-mono font-bold">for</code> when you know how many turns you need.{' '}
+                          <code className="font-mono font-bold">range(1, 4)</code> visits 1, 2, 3 and stops before 4.
+                        </>
+                      ) : (
+                        <>
+                          Use <code className="font-mono font-bold">while</code> when you loop until a condition flips to{' '}
+                          <code className="font-mono font-bold">False</code>. Always update{' '}
+                          <code className="font-mono font-bold">count</code> inside the loop so it cannot run forever!
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
+                    >
+                      <span>Got it, let me try</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {/* DISCOVER Interactive Function: return vs print() */}
+              {step.kind === 'discover' && step.discoverFunctionMode && (() => {
+                const bodyLine = fnMode === 'return' ? '    return n * 2' : '    print(n * 2)';
+                const codeLines = [
+                  'def double(n):',
+                  bodyLine,
+                  `result = double(${fnInput})`,
+                  'print("saved:", result)',
+                ];
+                const screenLines =
+                  fnMode === 'return'
+                    ? [`saved: ${fnInput * 2}`]
+                    : [String(fnInput * 2), 'saved: None'];
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-[#5C554E]">Call double(n) with:</span>
+                      {([3, 5, 8] as const).map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setFnInput(val)}
+                          className={`px-3.5 py-1.5 rounded-[12px] border-[1.5px] border-b-[2px] font-mono text-xs font-bold transition-colors ${
+                            fnInput === val
+                              ? 'bg-[#2558E5] border-[#1D49C4] border-b-[#153796] text-white'
+                              : 'bg-white border-[#E2D7C6] border-b-[#CFC1AD] text-[#2B2623] hover:bg-[#ECF6FF]'
+                          }`}
+                        >
+                          n = {val}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="tablist" aria-label="Compare return and print">
+                      {[
+                        { id: 'return' as const, label: 'return n * 2', badge: 'Hands the value back' },
+                        { id: 'print' as const, label: 'print(n * 2)', badge: 'Shows text, returns None' },
+                      ].map((tab) => {
+                        const active = fnMode === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setFnMode(tab.id)}
+                            className={`rounded-[16px] border-[1.5px] border-b-[3px] px-3.5 py-3 text-left transition-all ${
+                              active
+                                ? 'bg-[#FFF8DC] border-[#EAC760] border-b-[#D5AE3C] text-[#5C3D00]'
+                                : 'bg-[#FCF7EE] border-[#EAE1D3] border-b-[#DDD0BD] text-[#5C554E] hover:bg-white'
+                            }`}
+                          >
+                            <div className="font-mono text-xs font-extrabold">{tab.label}</div>
+                            <div className="text-[11px] font-semibold opacity-80 mt-0.5">{tab.badge}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="rounded-[20px] bg-[#192130] border-[1.5px] border-b-[3px] border-[#2C374C] border-b-[#121826] p-4 sm:p-5 space-y-3">
+                      <div className="font-mono text-xs sm:text-sm space-y-0.5">
+                        {codeLines.map((ln, idx) => renderHighlightedLine(ln, idx, true))}
+                      </div>
+                      <div className="pt-3 border-t border-[#2C374C] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+                        <div className="rounded-[12px] bg-[#222C3F] p-2.5 space-y-1">
+                          <div className="text-[#9AA5B4]">Stored in result:</div>
+                          <div
+                            key={`res-${fnMode}-${fnInput}`}
+                            className={`text-sm font-bold animate-cantoon-pop ${
+                              fnMode === 'return' ? 'text-[#86E3B7]' : 'text-[#FFB191]'
+                            }`}
+                          >
+                            {fnMode === 'return' ? String(fnInput * 2) : 'None'}
+                          </div>
+                        </div>
+                        <div className="rounded-[12px] bg-[#222C3F] p-2.5 space-y-1">
+                          <div className="text-[#9AA5B4]">Printed on screen:</div>
+                          <div key={`scr-${fnMode}-${fnInput}`} className="text-sm font-bold text-[#CFE0FF] animate-cantoon-pop">
+                            {screenLines.join('  |  ')}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] px-4 py-3 text-xs sm:text-sm font-semibold text-[#165482] leading-relaxed">
+                      {fnMode === 'return' ? (
+                        <>
+                          <code className="font-mono font-bold">return</code> sends{' '}
+                          <code className="font-mono font-bold">{fnInput * 2}</code> back to the caller, so{' '}
+                          <code className="font-mono font-bold">result</code> can store and reuse it later.
+                        </>
+                      ) : (
+                        <>
+                          <code className="font-mono font-bold">print()</code> only writes to the screen — nothing is handed back, so{' '}
+                          <code className="font-mono font-bold">result</code> becomes <code className="font-mono font-bold">None</code>.
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
+                    >
+                      <span>Got it, let me try</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })()}
+
               {/* HOOK & PREDICT Options */}
               {(step.kind === 'hook' || step.mode === 'predict') && (
                 <div className="space-y-4">
@@ -897,8 +1331,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             style={{ flexBasis: `${splitPct}%` }}
           >
             <div>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECF6FF] border border-[#9ED0F7] text-[#165482] text-[11px] font-bold capitalize">
-                Step {stepIdx + 1} · {step.mode}
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECF6FF] border border-[#9ED0F7] text-[#165482] text-[11px] font-bold">
+                Step {safeStepIdx + 1} · {stepTypeLabel}
               </span>
               <h1 className="font-display mt-2 text-[24px] font-semibold text-[#2B2623]">
                 {step.title}
@@ -1034,7 +1468,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                 passedMessage={activeExplanation}
                 masteryNote={masteryNote}
                 onContinue={handleNextStep}
-                continueLabel={stepIdx === lesson.steps.length - 1 ? 'Finish lesson' : 'Next step'}
+                continueLabel={safeStepIdx === lesson.steps.length - 1 ? 'Finish lesson' : 'Next step'}
                 onRetry={() => void handleRunCode()}
               />
             </div>

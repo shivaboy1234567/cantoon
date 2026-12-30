@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Gamepad2,
   Lock,
   Play,
   RotateCcw,
@@ -13,6 +14,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
+import { getConceptGame, getConceptGamesByUnit } from '../../data/conceptGames.ts';
 import { LESSONS, TRACKS, UNITS } from '../../data/curriculum.ts';
 import { getUnitMasterySummary } from '../../engine/mastery.ts';
 import { PipMascot, TrackIcon } from '../shared/Primitives.tsx';
@@ -119,9 +121,19 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                       Unit {uIdx + 1} · {unit.estimatedMinutesRange} · {unitSummary.practisingOrHigher}/{unitSummary.total} concepts Practising+
                     </div>
                     <h2 className="font-display text-2xl font-semibold text-[#2B2623]">{unit.title}</h2>
-                    <p className="text-sm font-semibold text-[#5C554E] max-w-[48ch]">
-                      {unit.outcomes[0]}
-                    </p>
+                    <ul className="space-y-1 text-xs sm:text-sm font-semibold text-[#5C554E] max-w-[54ch]">
+                      {unit.outcomes.map((outcome) => (
+                        <li key={outcome} className="flex items-start gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${
+                              uIdx === 0 ? 'bg-[#176642]/65' : 'bg-[#9E3F1A]/65'
+                            }`}
+                          />
+                          <span>{outcome}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
                   {isUnit1 && (
@@ -276,6 +288,40 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                                   <span>{done ? 'Review lesson' : 'Start lesson'}</span>
                                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </button>
+                                {(() => {
+                                  const linkedGames = Array.from(
+                                    new Map(
+                                      lesson.conceptIds
+                                        .map((cid) => getConceptGame(cid))
+                                        .filter((g): g is NonNullable<typeof g> => Boolean(g))
+                                        .map((g) => [g.gameId, g]),
+                                    ).values(),
+                                  );
+                                  if (linkedGames.length === 0) return null;
+                                  return (
+                                    <div className="pt-2 border-t border-black/10 space-y-1.5">
+                                      {linkedGames.map((g) => (
+                                        <button
+                                          key={g.gameId}
+                                          type="button"
+                                          onClick={() =>
+                                            setRoute({
+                                              view: 'concept-game',
+                                              conceptId: g.conceptId,
+                                              returnTab: 'learn',
+                                            })
+                                          }
+                                          className="w-full py-2 px-3 rounded-[12px] bg-[#FCF7EE] hover:bg-[#ECF6FF] border border-[#EAE1D3] text-[#165482] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                                        >
+                                          <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                          <span>
+                                            Practice game: {g.title} (~{g.estimatedMinutes}m)
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             )}
                           </div>
@@ -295,23 +341,37 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                   </div>
                 )}
 
-                <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-xl font-semibold text-[#2B2623]">
-                        Unit {uIdx + 1} Concept Mini-Games
-                      </h3>
-                      <p className="text-xs font-semibold text-[#766D64]">
-                        A dedicated interactive game for every single concept in Unit {uIdx + 1}.
-                      </p>
+                {(() => {
+                  const gameUnitId = unit.id === 'py-unit-2' ? 'py-unit-2' : 'py-unit-1';
+                  const totalGameMinutes = getConceptGamesByUnit(gameUnitId).reduce(
+                    (sum, g) => sum + g.estimatedMinutes,
+                    0,
+                  );
+                  return (
+                    <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-xl font-semibold text-[#2B2623]">
+                              Unit {uIdx + 1} Concept Mini-Games
+                            </h3>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#F4EDE0] border border-[#E2D7C6] text-[#5C554E] text-[11px] font-bold tabular-nums">
+                              Optional practice · ~{totalGameMinutes} min total
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-[#766D64] mt-0.5">
+                            A dedicated interactive game for every single concept in Unit {uIdx + 1}.
+                          </p>
+                        </div>
+                      </div>
+                      <GameCardGrid
+                        unitId={gameUnitId}
+                        returnTab="learn"
+                        compact
+                      />
                     </div>
-                  </div>
-                  <GameCardGrid
-                    unitId={unit.id === 'py-unit-2' ? 'py-unit-2' : 'py-unit-1'}
-                    returnTab="learn"
-                    compact
-                  />
-                </div>
+                  );
+                })()}
               </section>
             );
           })}

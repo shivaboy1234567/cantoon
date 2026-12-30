@@ -82,6 +82,9 @@ export interface ExerciseStep {
   };
   discoverPrintMode?: boolean;
   discoverInputMode?: boolean;
+  discoverBranchMode?: boolean;
+  discoverLoopMode?: boolean;
+  discoverFunctionMode?: boolean;
   hints: HintItem[];
   tests?: TestCase[];
   explanation: string;
@@ -172,6 +175,8 @@ export interface ProjectMilestone {
   visibleTests: TestCase[];
   hiddenTests: TestCase[];
   conceptsUsed: string[];
+  recommendedLessonId?: string;
+  recommendedLessonLabel?: string;
   solutionCode: string;
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Bookmark,
   Check,
   ChevronDown,
@@ -22,7 +23,7 @@ import { SandboxPlayground } from './SandboxPlayground.tsx';
 export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   initialProjectId = null,
 }) => {
-  const { snapshot, saveProjectMilestone } = useLearner();
+  const { snapshot, saveProjectMilestone, setRoute } = useLearner();
   const [activeProjectId, setActiveProjectId] = useState<string | null>(initialProjectId);
   const [activeMilestoneId, setActiveMilestoneId] = useState<string>('m1');
   const [resultMap, setResultMap] = useState<Record<string, ExecutionResult | null>>({});
@@ -170,7 +171,43 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
                   {isOpen && (
                     <div className="px-4 pb-4 pt-3 border-t border-[#EAE1D3] space-y-3 text-sm text-[#5C554E]">
                       <p className="font-semibold leading-relaxed">{m.prompt}</p>
-                      <div className="rounded-[14px] bg-[#FFF8DC] border border-[#F2D377] px-3.5 py-2.5 text-xs font-semibold text-[#745000]">
+                      {m.recommendedLessonLabel && (() => {
+                        const recDone =
+                          !m.recommendedLessonId ||
+                          Boolean(snapshot.lessons[m.recommendedLessonId]?.completed) ||
+                          Boolean(snapshot.unitSkips['py-unit-1']?.passed);
+                        if (recDone) {
+                          return (
+                            <div className="text-xs font-semibold text-[#176642]">
+                              Builds on: {m.recommendedLessonLabel}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="rounded-[14px] bg-[#FFF8DC] border border-[#EAC760] px-3.5 py-2.5 text-xs font-semibold text-[#745000] space-y-2">
+                            <div>
+                              <strong>Recommended first:</strong> {m.recommendedLessonLabel}. You can still try this milestone now.
+                            </div>
+                            {m.recommendedLessonId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRoute({
+                                    view: 'lesson',
+                                    lessonId: m.recommendedLessonId!,
+                                    returnTab: 'projects',
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 font-extrabold text-[#165482] hover:underline"
+                              >
+                                <span>Open lesson</span>
+                                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+                      <div className="rounded-[14px] bg-[#ECF6FF] border border-[#9ED0F7] px-3.5 py-2.5 text-xs font-semibold text-[#165482]">
                         <strong>Hint:</strong> {m.hint}
                       </div>
                       {m.hiddenTests.length > 0 && (
@@ -302,6 +339,11 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
                   </span>
                   <h2 className="font-display text-2xl font-semibold text-[#2B2623]">{proj.title}</h2>
                   <p className="text-sm font-semibold text-[#5C554E] leading-relaxed">{proj.subtitle}</p>
+                  {proj.prerequisiteLabel && (
+                    <p className="text-xs font-semibold text-[#766D64]">
+                      Recommended after: {proj.prerequisiteLabel}
+                    </p>
+                  )}
                   <div className="text-xs font-bold text-[#176642] tabular-nums pt-1">
                     {verifiedCount} / {proj.milestones.length} milestones verified
                   </div>

@@ -274,3 +274,95 @@ test('Python preview gives clear hint when int(input()) is called after input wa
   assert.equal(res.syntaxError.line, 3);
   assert.match(res.syntaxError.plainMessage, /already read the test input/i);
 });
+
+test('Unit 1 curriculum depth, outcomes, game links, and milestone recommendations are complete', async () => {
+  const { LESSONS, PROJECTS, UNITS } = await import('../data/curriculum.ts');
+  const { getConceptGame } = await import('../data/conceptGames.ts');
+
+  const unit1 = UNITS.find((u) => u.id === 'py-unit-1');
+  assert.ok(unit1, 'Missing py-unit-1');
+  assert.ok(
+    unit1.outcomes.some((o) => /function/i.test(o)),
+    'Unit 1 outcomes should mention functions',
+  );
+  assert.ok(
+    /game/i.test(unit1.estimatedMinutesRange),
+    'Unit 1 time estimate should separate core lesson time from optional game time',
+  );
+
+  const unit1Lessons = LESSONS.filter((l) => l.unitId === 'py-unit-1');
+  assert.equal(unit1Lessons.length, 6);
+  const lessonIds = new Set(unit1Lessons.map((l) => l.id));
+
+  for (const lesson of unit1Lessons) {
+    assert.ok(
+      lesson.steps.length >= 3,
+      `Lesson ${lesson.id} should have at least 3 steps, found ${lesson.steps.length}`,
+    );
+    const hasGame = lesson.conceptIds.some((cid) => Boolean(getConceptGame(cid)));
+    assert.ok(hasGame, `Lesson ${lesson.id} has no matching concept mini-game`);
+  }
+
+  const guessProject = PROJECTS.find((p) => p.id === 'number-guessing-game');
+  assert.ok(guessProject, 'Missing number-guessing-game');
+  for (const m of guessProject.milestones) {
+    assert.ok(m.recommendedLessonId, `Milestone ${m.id} missing recommendedLessonId`);
+    assert.ok(
+      lessonIds.has(m.recommendedLessonId),
+      `Milestone ${m.id} references unknown lesson ${m.recommendedLessonId}`,
+    );
+  }
+
+  const helperProject = PROJECTS.find((p) => p.id === 'helper-functions-lab');
+  assert.ok(helperProject, 'Missing helper-functions-lab');
+  assert.equal(helperProject.prerequisiteLessonId, 'py-u1-l6');
+});
+
+test('All Unit 1 lesson and project solutions pass real Python execution', async () => {
+  const { LESSONS, PROJECTS } = await import('../data/curriculum.ts');
+  const { executeCodeInSandbox } = await import('../../server/codeRunner.ts');
+
+  const unit1Lessons = LESSONS.filter((l) => l.unitId === 'py-unit-1');
+  for (const lesson of unit1Lessons) {
+    for (const step of lesson.steps) {
+      if (!step.solutionCode || !step.tests || step.tests.length === 0) continue;
+      const res = await executeCodeInSandbox({
+        language: 'python',
+        code: step.solutionCode,
+        tests: step.tests,
+      });
+      assert.equal(
+        res.kind,
+        'ok',
+        `Lesson ${lesson.id} step ${step.id} solution failed: ${JSON.stringify(res)}`,
+      );
+      assert.equal(
+        res.testResults.every((t) => t.passed),
+        true,
+        `Lesson ${lesson.id} step ${step.id} test failed: ${JSON.stringify(res.testResults)}`,
+      );
+    }
+  }
+
+  for (const project of PROJECTS) {
+    for (const milestone of project.milestones) {
+      const tests = [...milestone.visibleTests, ...milestone.hiddenTests];
+      const res = await executeCodeInSandbox({
+        language: 'python',
+        code: milestone.solutionCode,
+        tests,
+      });
+      assert.equal(
+        res.kind,
+        'ok',
+        `Project ${project.id} milestone ${milestone.id} solution failed: ${JSON.stringify(res)}`,
+      );
+      assert.equal(
+        res.testResults.every((t) => t.passed),
+        true,
+        `Project ${project.id} milestone ${milestone.id} test failed: ${JSON.stringify(res.testResults)}`,
+      );
+    }
+  }
+});
+
