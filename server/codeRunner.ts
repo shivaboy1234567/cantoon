@@ -325,7 +325,7 @@ export async function detectAvailableRuntimes(forceRefresh = false): Promise<Run
   return results;
 }
 
-function buildPythonWrapper(sentinel: string, inputCount: number): string {
+function buildPythonWrapper(sentinel: string, inputCount: number, suppressInputPrompt: boolean): string {
   const safeMods = JSON.stringify(Array.from(SAFE_PY_MODULES));
   const blockedAttrs = JSON.stringify(Array.from(BLOCKED_PY_ATTRS));
   const blockedCalls = JSON.stringify(Array.from(BLOCKED_PY_CALLS));
@@ -334,6 +334,7 @@ function buildPythonWrapper(sentinel: string, inputCount: number): string {
 
 _SENTINEL = ${JSON.stringify(sentinel)}
 _INPUT_COUNT = ${inputCount}
+_SUPPRESS_INPUT_PROMPT = ${suppressInputPrompt ? 'True' : 'False'}
 _SAFE_MODULES = set(${safeMods})
 _BLOCKED_ATTRS = set(${blockedAttrs})
 _BLOCKED_CALLS = set(${blockedCalls})
@@ -443,7 +444,13 @@ def _safe_delattr(obj, name):
     if isinstance(name, str) and name in _BLOCKED_ATTRS:
         raise PermissionError(f"attribute '{name}' is blocked in sandbox")
     return _ORIG_DELATTR(obj, name)
+_ORIG_INPUT = builtins.input
+def _safe_input(prompt=""):
+    if _SUPPRESS_INPUT_PROMPT:
+        return _ORIG_INPUT()
+    return _ORIG_INPUT(prompt)
 _SAFE_BUILTINS["__import__"] = _safe_import
+_SAFE_BUILTINS["input"] = _safe_input
 _SAFE_BUILTINS["getattr"] = _safe_getattr
 _SAFE_BUILTINS["setattr"] = _safe_setattr
 _SAFE_BUILTINS["delattr"] = _safe_delattr
@@ -818,7 +825,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
         const wrapPath = safeJoinInside(workDir, 'runner.py');
         await fs.writeFile(srcPath, req.code, 'utf8');
         const inputCount = c.stdin ? c.stdin.replace(/\r\n/g, '\n').split('\n').length : 0;
-        await fs.writeFile(wrapPath, buildPythonWrapper(sentinel, inputCount), 'utf8');
+        await fs.writeFile(wrapPath, buildPythonWrapper(sentinel, inputCount, c.tc !== null), 'utf8');
         runRes = await runSubprocess('python3', ['-I', '-B', wrapPath], {
           cwd: workDir,
           stdin: c.stdin,

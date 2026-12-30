@@ -55,15 +55,26 @@ test('real Python passes Lesson 3 solution and catches duplicate input() EOFErro
   }
 });
 
-test('real Python flags prompt text leaked by input("...") in checked exercises', async () => {
-  const res = await executeCodeInSandbox({
+test('real Python accepts input("prompt") in checked exercises while keeping prompt output in free-run mode', async () => {
+  const studentCode = '#raw = input()\n#num = int(raw)\n# TODO: write print(...) below to double num\nnum = int(input("enter a num"))\nprint(num * 2)';
+  const checkedRes = await executeCodeInSandbox({
     language: 'python',
-    code: 'num = int(input("enter a number"))\nprint(num * 2)',
-    tests: [{ id: 'v1', label: 'input 7 -> 14', input: '7', expected: '14' }],
+    code: studentCode,
+    tests: [
+      { id: 'v1', label: 'input 7 -> 14', input: '7', expected: '14' },
+      { id: 'h1', label: 'input 12 -> 24', input: '12', expected: '24', hidden: true },
+    ],
   });
-  assert.equal(res.kind, 'logic-mismatch');
-  if (res.kind === 'logic-mismatch') {
-    assert.match(res.inputLabel ?? '', /printed prompt text/i);
+  assert.equal(checkedRes.kind, 'ok');
+
+  const freeRunRes = await executeCodeInSandbox({
+    language: 'python',
+    code: studentCode,
+    stdin: '7',
+  });
+  assert.equal(freeRunRes.kind, 'ok');
+  if (freeRunRes.kind === 'ok') {
+    assert.equal(freeRunRes.stdout, 'enter a num14');
   }
 });
 
