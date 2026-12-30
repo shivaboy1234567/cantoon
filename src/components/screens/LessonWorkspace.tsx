@@ -279,12 +279,19 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
       });
       logPassedStep('ok');
     } else {
+      const firstMismatchIdx = placedTokenIds.findIndex((id, i) => id !== correct[i]);
+      const actualMsg =
+        placedTokenIds.length < correct.length
+          ? `${placedTokenIds.length} of ${correct.length} lines placed — move the remaining lines from the bank.`
+          : firstMismatchIdx >= 0
+            ? `Check line ${firstMismatchIdx + 1}: that line belongs in a different spot.`
+            : 'One or more lines are out of order.';
       setExecResult({
         kind: 'logic-mismatch',
         mode: 'preview',
         inputLabel: 'Order check',
-        expected: 'Define price → compute total → print(total)',
-        actual: placedTokenIds.length < correct.length ? 'Some lines are still in the bank.' : 'One or more lines are out of order.',
+        expected: `All ${correct.length} lines in the right order for "${step.title}"`,
+        actual: actualMsg,
       });
       logMissedStep('arrange-mismatch');
     }
@@ -715,7 +722,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                       <>Leaving off the quotes tells Python: <strong>open the variable box</strong> and print the value inside (<code className="font-mono font-bold">6</code>).</>
                     )}
                     {printMode === 'both' && (
-                      <>A <strong>comma</strong> lets you print a quoted label AND a variable together — Python adds one space automatically. Uppercase and lowercase both pass!</>
+                      <>A <strong>comma</strong> lets you print a quoted label AND a variable together — Python adds one space automatically. Watch capitalization carefully: Python output is case-sensitive.</>
                     )}
                   </div>
 

@@ -325,14 +325,41 @@ export async function detectAvailableRuntimes(forceRefresh = false): Promise<Run
   return results;
 }
 
-function buildPythonWrapper(sentinel: string, inputCount: number, suppressInputPrompt: boolean): string {
+function compareTestOutput(actualNorm: string, expectedNorm: string, caseInsensitive?: boolean): boolean {
+  if (caseInsensitive) {
+    return actualNorm.toLowerCase() === expectedNorm.toLowerCase();
+  }
+  return actualNorm === expectedNorm;
+}
+
+function buildPythonWrapper(
+  sentinel: string,
+  varSentinel: string,
+  inputCount: number,
+  suppressInputPrompt: boolean,
+  checkVar?: { name: string; equals?: string | number | boolean },
+): string {
   const safeMods = JSON.stringify(Array.from(SAFE_PY_MODULES));
   const blockedAttrs = JSON.stringify(Array.from(BLOCKED_PY_ATTRS));
   const blockedCalls = JSON.stringify(Array.from(BLOCKED_PY_CALLS));
+  const validVarName = checkVar && /^[a-zA-Z_]\w*$/.test(checkVar.name) ? checkVar.name : null;
+  const hasVarEquals = validVarName !== null && checkVar?.equals !== undefined;
+  const varEqualsPyLiteral =
+    !hasVarEquals
+      ? 'None'
+      : typeof checkVar!.equals === 'boolean'
+        ? checkVar!.equals
+          ? 'True'
+          : 'False'
+        : JSON.stringify(checkVar!.equals);
 
   return `import ast, builtins, json, resource, sys, traceback
 
 _SENTINEL = ${JSON.stringify(sentinel)}
+_VAR_SENTINEL = ${JSON.stringify(varSentinel)}
+_CHECK_VAR_NAME = ${validVarName ? JSON.stringify(validVarName) : 'None'}
+_HAS_CHECK_VAR_EQUALS = ${hasVarEquals ? 'True' : 'False'}
+_CHECK_VAR_EQUALS = ${varEqualsPyLiteral}
 _INPUT_COUNT = ${inputCount}
 _SUPPRESS_INPUT_PROMPT = ${suppressInputPrompt ? 'True' : 'False'}
 _SAFE_MODULES = set(${safeMods})
@@ -494,6 +521,17 @@ except BaseException as _exc:
         _plain = f"{_etype}: {_emsg}"
     _emit_error(_line, _etype, _plain, f"{_etype}: {_emsg} (line {_line})")
     sys.exit(1)
+
+if _CHECK_VAR_NAME is not None:
+    if _CHECK_VAR_NAME not in _GLOBAL_ENV:
+        _ORIG_STDERR.write("\\n" + _VAR_SENTINEL + json.dumps({"ok": False, "reason": f'Variable "{_CHECK_VAR_NAME}" was not defined.'}) + "\\n")
+        _ORIG_STDERR.flush()
+    elif _HAS_CHECK_VAR_EQUALS and _GLOBAL_ENV[_CHECK_VAR_NAME] != _CHECK_VAR_EQUALS:
+        _ORIG_STDERR.write("\\n" + _VAR_SENTINEL + json.dumps({"ok": False, "reason": f'Expected {_CHECK_VAR_NAME} = {repr(_CHECK_VAR_EQUALS)}, got {repr(_GLOBAL_ENV[_CHECK_VAR_NAME])}.'}) + "\\n")
+        _ORIG_STDERR.flush()
+    else:
+        _ORIG_STDERR.write("\\n" + _VAR_SENTINEL + json.dumps({"ok": True}) + "\\n")
+        _ORIG_STDERR.flush()
 `;
 }
 
@@ -726,7 +764,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
         if (!c.tc.hidden && firstVisibleStdout === '') firstVisibleStdout = out.stdout.trimEnd();
         const actualNorm = out.stdout.trim();
         const expectedNorm = c.tc.expected.trim();
-        const passed = actualNorm.toLowerCase() === expectedNorm.toLowerCase();
+        const passed = compareTestOutput(actualNorm, expectedNorm, c.tc.caseInsensitive);
         testResults.push({
           id: c.tc.id,
           label: c.tc.label,
@@ -818,6 +856,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
 
     for (const c of cases) {
       const sentinel = `__CANTOON_ERR_${crypto.randomUUID()}__`;
+      const varSentinel = `__CANTOON_VAR_${crypto.randomUUID()}__`;
       let runRes: RawSpawnResult;
 
       if (req.language === 'python') {
@@ -825,7 +864,11 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
         const wrapPath = safeJoinInside(workDir, 'runner.py');
         await fs.writeFile(srcPath, req.code, 'utf8');
         const inputCount = c.stdin ? c.stdin.replace(/\r\n/g, '\n').split('\n').length : 0;
-        await fs.writeFile(wrapPath, buildPythonWrapper(sentinel, inputCount, c.tc !== null), 'utf8');
+        await fs.writeFile(
+          wrapPath,
+          buildPythonWrapper(sentinel, varSentinel, inputCount, c.tc !== null, c.tc?.checkVar),
+          'utf8',
+        );
         runRes = await runSubprocess('python3', ['-I', '-B', wrapPath], {
           cwd: workDir,
           stdin: c.stdin,
@@ -900,7 +943,29 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
         }
         const actualNorm = runRes.stdout.trim();
         const expectedNorm = c.tc.expected.trim();
-        const passed = actualNorm.toLowerCase() === expectedNorm.toLowerCase();
+        let passed = compareTestOutput(actualNorm, expectedNorm, c.tc.caseInsensitive);
+        let failureActual = actualNorm || '(no output)';
+
+        if (passed && req.language === 'python' && c.tc.checkVar) {
+          const idx = runRes.stderr.lastIndexOf(varSentinel);
+          if (idx === -1) {
+            passed = false;
+            failureActual = `Variable check for "${c.tc.checkVar.name}" did not complete.`;
+          } else {
+            const rawVarLine = runRes.stderr.slice(idx + varSentinel.length).split('\n')[0]?.trim() ?? '';
+            try {
+              const parsedVar = JSON.parse(rawVarLine) as { ok?: boolean; reason?: string };
+              if (!parsedVar.ok) {
+                passed = false;
+                failureActual = parsedVar.reason ?? `Variable "${c.tc.checkVar.name}" check failed.`;
+              }
+            } catch {
+              passed = false;
+              failureActual = `Variable check for "${c.tc.checkVar.name}" failed.`;
+            }
+          }
+        }
+
         testResults.push({
           id: c.tc.id,
           label: c.tc.label,
@@ -908,7 +973,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
           hidden: c.tc.hidden,
           input: c.tc.input,
           expected: expectedNorm,
-          actual: actualNorm,
+          actual: passed ? actualNorm : failureActual,
         });
         if (!passed && !firstMismatch) {
           const promptNote =
@@ -918,7 +983,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
           firstMismatch = {
             inputLabel: (c.tc.input ? `Input: ${c.tc.input.replace(/\n/g, ', ')}` : c.tc.label) + promptNote,
             expected: expectedNorm,
-            actual: actualNorm || '(no output)',
+            actual: failureActual,
           };
         }
       } else {

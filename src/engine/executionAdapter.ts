@@ -47,6 +47,15 @@ function formatPyPrint(v: PyValue): string {
   return String(v);
 }
 
+function isPyTruthy(v: PyValue): boolean {
+  if (v === null || v === false) return false;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') return v.length > 0;
+  if (Array.isArray(v)) return v.length > 0;
+  if (isPyDict(v)) return v.entries.size > 0;
+  return Boolean(v);
+}
+
 interface Env {
   vars: Map<string, PyValue>;
   funcs: Map<string, { params: string[]; body: LineItem[] }>;
@@ -479,7 +488,17 @@ function evalExpr(
     const left = evalExpr(expr.slice(0, mulIdx), env, inputs, inputCursor, lineNum);
     const right = evalExpr(expr.slice(mulIdx + 1), env, inputs, inputCursor, lineNum);
     if (op === '*') {
-      if (typeof left === 'string' && typeof right === 'number') return left.repeat(Math.max(0, Math.min(20, right)));
+      if (typeof left === 'string' && typeof right === 'number') {
+        const count = Math.max(0, Math.trunc(right));
+        if (left.length * count > 1000) {
+          throw new PySyntaxError(
+            lineNum,
+            'This text repetition is larger than the Preview Mode limit (1,000 characters). Run with the live Python runner instead.',
+            'RuntimeError: string repeat limit exceeded in Preview Mode',
+          );
+        }
+        return left.repeat(count);
+      }
       return Number(left) * Number(right);
     }
     return Number(left) / Number(right);
@@ -596,34 +615,53 @@ function evalExpr(
     const args = argsRaw ? splitTopLevel(argsRaw, ',') : [];
 
     if (fnName === 'input') {
-      const val = inputs[inputCursor.idx] ?? '';
-      inputCursor.idx++;
-      return val;
-    }
-    if (fnName === 'int') {
-      const beforeCursor = inputCursor.idx;
-      const val = evalExpr(args[0] ?? '0', env, inputs, inputCursor, lineNum);
-      const parsed = parseInt(String(val), 10);
-      if (Number.isNaN(parsed)) {
-        if (
-          String(val) === '' &&
-          inputs.length > 0 &&
-          inputCursor.idx > beforeCursor &&
-          beforeCursor >= inputs.length
-        ) {
+      if (inputCursor.idx >= inputs.length) {
+        if (inputs.length > 0) {
           throw new PySyntaxError(
             lineNum,
             'You already read the test input on an earlier line! Remove this extra input() call and reuse the variable you already have (like num).',
-            `EOFError / ValueError: input() called after all ${inputs.length} test input(s) were consumed`,
+            `EOFError: EOF when reading a line (line ${lineNum})`,
           );
         }
         throw new PySyntaxError(
           lineNum,
-          `int() could not convert "${String(val)}" into a whole number.`,
-          `ValueError: invalid literal for int() with base 10: '${String(val)}'`,
+          'Your code called input(), but no test input was provided for this run.',
+          `EOFError: EOF when reading a line (line ${lineNum})`,
         );
       }
-      return parsed;
+      const val = inputs[inputCursor.idx];
+      inputCursor.idx++;
+      return val;
+    }
+    if (fnName === 'int') {
+      const val = evalExpr(args[0] ?? '0', env, inputs, inputCursor, lineNum);
+      if (typeof val === 'boolean') return val ? 1 : 0;
+      if (typeof val === 'number') {
+        if (!Number.isFinite(val)) {
+          throw new PySyntaxError(
+            lineNum,
+            `int() could not convert "${String(val)}" into a whole number.`,
+            `ValueError: cannot convert float ${String(val)} to integer`,
+          );
+        }
+        return Math.trunc(val);
+      }
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (!/^[+-]?\d+$/.test(trimmed)) {
+          throw new PySyntaxError(
+            lineNum,
+            `int() could not convert "${val}" into a whole number.`,
+            `ValueError: invalid literal for int() with base 10: '${val}'`,
+          );
+        }
+        return Number(trimmed);
+      }
+      throw new PySyntaxError(
+        lineNum,
+        `int() could not convert "${formatPyRepr(val)}" into a whole number.`,
+        `TypeError: int() argument must be a string, a bytes-like object or a real number (line ${lineNum})`,
+      );
     }
     if (fnName === 'str') {
       const val = evalExpr(args[0] ?? '', env, inputs, inputCursor, lineNum);
@@ -801,7 +839,7 @@ function execBlock(
       }
 
       for (const br of branches) {
-        if (br.cond === null || Boolean(evalExpr(br.cond, env, inputs, inputCursor, line.num))) {
+        if (br.cond === null || isPyTruthy(evalExpr(br.cond, env, inputs, inputCursor, line.num))) {
           execBlock(br.block, env, stdout, inputs, inputCursor, guard);
           break;
         }
@@ -820,7 +858,7 @@ function execBlock(
       }
       const cond = t.slice(6, -1).trim();
       const { block, nextIndex } = collectBlock(lines, i + 1, line.indent);
-      while (Boolean(evalExpr(cond, env, inputs, inputCursor, line.num))) {
+      while (isPyTruthy(evalExpr(cond, env, inputs, inputCursor, line.num))) {
         guard.steps++;
         if (guard.steps > 500) {
           throw new PySyntaxError(
@@ -848,7 +886,13 @@ function execBlock(
       const { block, nextIndex } = collectBlock(lines, i + 1, line.indent);
       for (let v = start; step > 0 ? v < stop : v > stop; v += step) {
         guard.steps++;
-        if (guard.steps > 500) break;
+        if (guard.steps > 500) {
+          throw new PySyntaxError(
+            line.num,
+            'This for loop ran too many times without stopping (Preview Mode limit: 500 steps).',
+            'RuntimeError: loop guard exceeded in Preview Mode',
+          );
+        }
         env.vars.set(varName, v);
         execBlock(block, env, stdout, inputs, inputCursor, guard);
       }
@@ -875,7 +919,13 @@ function execBlock(
       }
       for (const item of items) {
         guard.steps++;
-        if (guard.steps > 500) break;
+        if (guard.steps > 500) {
+          throw new PySyntaxError(
+            line.num,
+            'This for loop ran too many times without stopping (Preview Mode limit: 500 steps).',
+            'RuntimeError: loop guard exceeded in Preview Mode',
+          );
+        }
         env.vars.set(varName, item);
         execBlock(block, env, stdout, inputs, inputCursor, guard);
       }
@@ -972,7 +1022,10 @@ function execBlock(
   }
 }
 
-export function runPythonPreview(code: string, inputStr = ''): { stdout: string } | { syntaxError: PySyntaxError } {
+export function runPythonPreview(
+  code: string,
+  inputStr = '',
+): { stdout: string; vars: Map<string, PyValue> } | { syntaxError: PySyntaxError } {
   const rawLines = code.replace(/\r\n/g, '\n').split('\n');
   const parsed: LineItem[] = [];
   for (let idx = 0; idx < rawLines.length; idx++) {
@@ -994,7 +1047,7 @@ export function runPythonPreview(code: string, inputStr = ''): { stdout: string 
 
   try {
     execBlock(parsed, env, stdout, inputs, inputCursor, { steps: 0 });
-    return { stdout: stdout.join('\n') };
+    return { stdout: stdout.join('\n'), vars: env.vars };
   } catch (err) {
     if (err instanceof PySyntaxError) {
       return { syntaxError: err };
@@ -1054,7 +1107,21 @@ export const previewExecutionAdapter: ExecutionAdapter = {
       }
       const actualNorm = outcome.stdout.trim();
       const expectedNorm = tc.expected.trim();
-      const passed = actualNorm.toLowerCase() === expectedNorm.toLowerCase();
+      let passed = tc.caseInsensitive
+        ? actualNorm.toLowerCase() === expectedNorm.toLowerCase()
+        : actualNorm === expectedNorm;
+      let failureActual = actualNorm || '(no output)';
+
+      if (passed && tc.checkVar) {
+        if (!outcome.vars.has(tc.checkVar.name)) {
+          passed = false;
+          failureActual = `Variable "${tc.checkVar.name}" was not defined.`;
+        } else if (tc.checkVar.equals !== undefined && outcome.vars.get(tc.checkVar.name) !== tc.checkVar.equals) {
+          passed = false;
+          failureActual = `Expected ${tc.checkVar.name} = ${formatPyRepr(tc.checkVar.equals)}, got ${formatPyRepr(outcome.vars.get(tc.checkVar.name) ?? null)}.`;
+        }
+      }
+
       results.push({
         id: tc.id,
         label: tc.label,
@@ -1062,13 +1129,13 @@ export const previewExecutionAdapter: ExecutionAdapter = {
         hidden: tc.hidden,
         input: tc.input,
         expected: expectedNorm,
-        actual: actualNorm,
+        actual: passed ? actualNorm : failureActual,
       });
       if (!passed && !firstMismatch) {
         firstMismatch = {
           inputLabel: tc.input ? `Input: ${tc.input.replace(/\n/g, ', ')}` : tc.label,
           expected: expectedNorm,
-          actual: actualNorm || '(no output)',
+          actual: failureActual,
         };
       }
     }
@@ -1128,14 +1195,18 @@ export const sandboxExecutionAdapter: ExecutionAdapter = {
         body: JSON.stringify({ language, code, tests, stdin }),
       });
 
+      const hasGradingTests = Boolean(tests && tests.length > 0);
       if (resp.status === 404 || resp.status === 502 || resp.status === 503) {
-        if (language === 'python') {
+        if (language === 'python' && !hasGradingTests) {
           return previewExecutionAdapter.run('python', code, tests, stdin);
         }
         return {
           kind: 'system-error',
           mode: 'sandbox',
-          message: `The live ${language} runner is temporarily unavailable.`,
+          message:
+            hasGradingTests && language === 'python'
+              ? 'The live Python checker is temporarily unavailable, so this exercise cannot be graded right now. Check your connection and retry.'
+              : `The live ${language} runner is temporarily unavailable.`,
         };
       }
 
@@ -1149,13 +1220,17 @@ export const sandboxExecutionAdapter: ExecutionAdapter = {
       }
       return data;
     } catch {
-      if (language === 'python') {
+      const hasGradingTests = Boolean(tests && tests.length > 0);
+      if (language === 'python' && !hasGradingTests) {
         return previewExecutionAdapter.run('python', code, tests, stdin);
       }
       return {
         kind: 'system-error',
         mode: 'sandbox',
-        message: 'Could not reach the code execution server. Check your connection and retry.',
+        message:
+          hasGradingTests && language === 'python'
+            ? 'Could not reach the live Python checker, so this exercise was not graded offline. Check your connection and retry.'
+            : 'Could not reach the code execution server. Check your connection and retry.',
       };
     }
   },

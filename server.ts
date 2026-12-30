@@ -152,6 +152,13 @@ const executeSchema = z.object({
         input: z.string().max(4_000).optional(),
         expected: z.string().max(4_000),
         hidden: z.boolean().optional(),
+        caseInsensitive: z.boolean().optional(),
+        checkVar: z
+          .object({
+            name: z.string().regex(/^[a-zA-Z_]\w*$/).max(64),
+            equals: z.union([z.string().max(200), z.number().finite(), z.boolean()]).optional(),
+          })
+          .optional(),
       }),
     )
     .max(12)

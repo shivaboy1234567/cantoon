@@ -26,25 +26,47 @@ test('Python preview runner catches missing comma inside print("Total:" total)',
   assert.match(result.syntaxError.plainMessage, /comma/i);
 });
 
-test('Output comparison ignores capitalization (hello/HELLO, total: 6/Total: 6)', async () => {
-  const res1 = await previewExecutionAdapter.run('python', 'total = 6\nprint("total:", total)', [
-    { id: 'c1', label: 'Prints Total: 6', expected: 'Total: 6' },
-  ]);
-  assert.equal(res1.kind, 'ok');
+test('Output comparison is exact case-sensitive by default with explicit caseInsensitive opt-in', async () => {
+  const { executeCodeInSandbox } = await import('../../server/codeRunner.ts');
 
-  const res2 = await previewExecutionAdapter.run('python', 'print("HELLO")', [
-    { id: 'c2', label: 'Prints hello', expected: 'hello' },
+  // Default: case-sensitive in BOTH preview and live Python
+  const strictFailPreview = await previewExecutionAdapter.run('python', 'print("HELLO")', [
+    { id: 'c1', label: 'Prints hello', expected: 'hello' },
   ]);
-  assert.equal(res2.kind, 'ok');
+  assert.equal(strictFailPreview.kind, 'logic-mismatch');
 
-  const res3 = await previewExecutionAdapter.run('python', 'print("hello")', [
-    { id: 'c3', label: 'Prints HELLO', expected: 'HELLO' },
-  ]);
-  assert.equal(res3.kind, 'ok');
+  const strictFailLive = await executeCodeInSandbox({
+    language: 'python',
+    code: 'print("HELLO")',
+    tests: [{ id: 'c1', label: 'Prints hello', expected: 'hello' }],
+  });
+  assert.equal(strictFailLive.kind, 'logic-mismatch');
 
-  const resWrong = await previewExecutionAdapter.run('python', 'print("goodbye")', [
-    { id: 'c4', label: 'Prints hello', expected: 'hello' },
+  const strictFailLabel = await executeCodeInSandbox({
+    language: 'python',
+    code: 'total = 6\nprint("total:", total)',
+    tests: [{ id: 'c2', label: 'Prints Total: 6', expected: 'Total: 6' }],
+  });
+  assert.equal(strictFailLabel.kind, 'logic-mismatch');
+
+  // Explicit opt-in: caseInsensitive: true passes in BOTH
+  const optInPreview = await previewExecutionAdapter.run('python', 'total = 6\nprint("total:", total)', [
+    { id: 'c3', label: 'Prints Total: 6 (any case)', expected: 'Total: 6', caseInsensitive: true },
   ]);
+  assert.equal(optInPreview.kind, 'ok');
+
+  const optInLive = await executeCodeInSandbox({
+    language: 'python',
+    code: 'total = 6\nprint("total:", total)',
+    tests: [{ id: 'c3', label: 'Prints Total: 6 (any case)', expected: 'Total: 6', caseInsensitive: true }],
+  });
+  assert.equal(optInLive.kind, 'ok');
+
+  const resWrong = await executeCodeInSandbox({
+    language: 'python',
+    code: 'print("goodbye")',
+    tests: [{ id: 'c4', label: 'Prints hello', expected: 'hello', caseInsensitive: true }],
+  });
   assert.equal(resWrong.kind, 'logic-mismatch');
 });
 
@@ -365,4 +387,107 @@ test('All Unit 1 lesson and project solutions pass real Python execution', async
     }
   }
 });
+
+test('Preview and live Python agree on int("7.9"), truthiness of []/{}, EOFError, and loop limits', async () => {
+  const { executeCodeInSandbox } = await import('../../server/codeRunner.ts');
+
+  const errorCases: { label: string; code: string; stdin?: string }[] = [
+    { label: 'int("7.9") raises ValueError', code: 'print(int("7.9"))' },
+    { label: 'input() with no stdin raises EOFError', code: 'x = input()\nprint(x)' },
+    { label: 'input() past EOF raises EOFError', code: 'a = input()\nb = input()\nprint(a, b)', stdin: 'only-one' },
+  ];
+
+  for (const tc of errorCases) {
+    const live = await executeCodeInSandbox({ language: 'python', code: tc.code, stdin: tc.stdin });
+    const prev = runPythonPreview(tc.code, tc.stdin ?? '');
+    assert.equal(live.kind, 'syntax-error', `Live Python should error on: ${tc.label}`);
+    assert.ok('syntaxError' in prev, `Preview Python should error on: ${tc.label}`);
+  }
+
+  const outputCases: { label: string; code: string; expected: string }[] = [
+    { label: 'empty list is falsy', code: 'if []:\n    print("truthy")\nelse:\n    print("falsy")', expected: 'falsy' },
+    { label: 'empty dict is falsy', code: 'if {}:\n    print("truthy")\nelse:\n    print("falsy")', expected: 'falsy' },
+    { label: 'non-empty list is truthy', code: 'if [1]:\n    print("truthy")\nelse:\n    print("falsy")', expected: 'truthy' },
+    { label: 'non-empty dict is truthy', code: 'if {"a": 1}:\n    print("truthy")\nelse:\n    print("falsy")', expected: 'truthy' },
+    { label: 'int(7.9) truncates float', code: 'print(int(7.9))', expected: '7' },
+  ];
+
+  for (const tc of outputCases) {
+    const live = await executeCodeInSandbox({ language: 'python', code: tc.code });
+    const prev = runPythonPreview(tc.code);
+    assert.equal(live.kind, 'ok', `Live Python failed: ${tc.label}`);
+    assert.ok('stdout' in prev, `Preview Python failed: ${tc.label}`);
+    assert.equal(live.stdout.trim(), tc.expected, `Live mismatch on: ${tc.label}`);
+    assert.equal(prev.stdout.trim(), tc.expected, `Preview mismatch on: ${tc.label}`);
+  }
+
+  // Preview for-range and for-iterable must throw on guard exceed instead of silently breaking
+  const bigForRange = runPythonPreview('total = 0\nfor i in range(600):\n    total = total + 1\nprint(total)');
+  assert.ok('syntaxError' in bigForRange, 'for range() exceeding guard must error, not silently break');
+  assert.match(bigForRange.syntaxError.rawError, /loop guard exceeded/i);
+
+  const bigForIter = runPythonPreview('items = "a" * 600\nfor ch in items:\n    x = ch');
+  assert.ok('syntaxError' in bigForIter, 'string repeat exceeding preview limit must error, not silently clamp');
+
+  const bigNestedIter = runPythonPreview('items = "a" * 30\nfor a in items:\n    for b in items:\n        x = a');
+  assert.ok('syntaxError' in bigNestedIter, 'for iterable exceeding loop guard must error, not silently break');
+  assert.match(bigNestedIter.syntaxError.rawError, /loop guard exceeded/i);
+});
+
+test('Number Guessing Game M1 hidden test enforces that secret == 7 exists', async () => {
+  const { PROJECTS } = await import('../data/curriculum.ts');
+  const { executeCodeInSandbox } = await import('../../server/codeRunner.ts');
+
+  const guess = PROJECTS.find((p) => p.id === 'number-guessing-game');
+  assert.ok(guess);
+  const m1 = guess.milestones.find((m) => m.id === 'm1');
+  assert.ok(m1);
+  const tests = [...m1.visibleTests, ...m1.hiddenTests];
+
+  // Missing secret MUST fail on BOTH live and preview
+  const cheatCode = 'print("Guess a number:")';
+  const liveCheat = await executeCodeInSandbox({ language: 'python', code: cheatCode, tests });
+  const prevCheat = await previewExecutionAdapter.run('python', cheatCode, tests);
+  assert.equal(liveCheat.kind, 'logic-mismatch');
+  assert.equal(prevCheat.kind, 'logic-mismatch');
+
+  // Commented-out secret MUST fail
+  const commentCode = '# secret = 7\nprint("Guess a number:")';
+  const liveComment = await executeCodeInSandbox({ language: 'python', code: commentCode, tests });
+  assert.equal(liveComment.kind, 'logic-mismatch');
+
+  // Wrong secret value MUST fail
+  const wrongValCode = 'secret = 9\nprint("Guess a number:")';
+  const liveWrong = await executeCodeInSandbox({ language: 'python', code: wrongValCode, tests });
+  assert.equal(liveWrong.kind, 'logic-mismatch');
+
+  // Computed secret == 7 MUST pass
+  const goodCode = 'secret = 3 + 4\nprint("Guess a number:")';
+  const liveGood = await executeCodeInSandbox({ language: 'python', code: goodCode, tests });
+  const prevGood = await previewExecutionAdapter.run('python', goodCode, tests);
+  assert.equal(liveGood.kind, 'ok');
+  assert.equal(prevGood.kind, 'ok');
+});
+
+test('sandboxExecutionAdapter refuses to grade exercises offline with JS preview', async () => {
+  const { sandboxExecutionAdapter } = await import('./executionAdapter.ts');
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error('network down');
+  };
+  try {
+    const graded = await sandboxExecutionAdapter.run('python', 'print("hello")', [
+      { id: 't1', label: 'Exact hello', expected: 'hello' },
+    ]);
+    assert.equal(graded.kind, 'system-error');
+    assert.equal(graded.mode, 'sandbox');
+
+    const freeRun = await sandboxExecutionAdapter.run('python', 'print("hello")');
+    assert.equal(freeRun.kind, 'ok');
+    assert.equal(freeRun.mode, 'preview');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 

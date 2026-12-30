@@ -37,6 +37,11 @@ export interface TestCase {
   input?: string;
   expected: string;
   hidden?: boolean;
+  caseInsensitive?: boolean;
+  checkVar?: {
+    name: string;
+    equals?: string | number | boolean;
+  };
 }
 
 export interface TestResult {

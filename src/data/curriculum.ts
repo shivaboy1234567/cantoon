@@ -609,7 +609,7 @@ export const LESSONS: LessonDefinition[] = [
         tip: 'Tip: print("label", variable) prints both separated by one automatic space. Uppercase or lowercase both pass!',
         starterCode: 'total = 6\nprint("Total:" total)',
         tests: [
-          { id: 'd1', label: 'Prints Total: 6 (any capitalization)', expected: 'Total: 6' },
+          { id: 'd1', label: 'Prints Total: 6 (any capitalization)', expected: 'Total: 6', caseInsensitive: true },
         ],
         whyCheck: {
           prompt: 'Why could Python not read the original line?',
@@ -1740,7 +1740,13 @@ export const PROJECTS: ProjectDefinition[] = [
           { id: 'ng-m1-v1', label: 'Prints prompt "Guess a number:"', expected: 'Guess a number:' },
         ],
         hiddenTests: [
-          { id: 'ng-m1-h1', label: 'Checks secret variable exists', expected: 'Guess a number:', hidden: true },
+          {
+            id: 'ng-m1-h1',
+            label: 'Checks secret variable exists',
+            expected: 'Guess a number:',
+            hidden: true,
+            checkVar: { name: 'secret', equals: 7 },
+          },
         ],
         conceptsUsed: ['names-values', 'print-types'],
         recommendedLessonId: 'py-u1-l1',

@@ -270,15 +270,25 @@ export const FeedbackPanel: React.FC<{
   if (result.kind === 'logic-mismatch') {
     const exp = result.expected ?? '';
     const act = result.actual ?? '';
-    const spaceOnlyDiff =
+    const isVarCheckFailure =
+      act.startsWith('Variable "') || /^Expected [a-zA-Z_]\w* = /.test(act);
+    const caseOnlyDiff =
+      !isVarCheckFailure &&
       exp.length > 0 &&
-      exp.toLowerCase() !== act.toLowerCase() &&
-      exp.replace(/\s+/g, '').toLowerCase() === act.replace(/\s+/g, '').toLowerCase();
+      exp !== act &&
+      exp.toLowerCase() === act.toLowerCase();
+    const spaceOnlyDiff =
+      !isVarCheckFailure &&
+      exp.length > 0 &&
+      !caseOnlyDiff &&
+      exp !== act &&
+      exp.replace(/\s+/g, '') === act.replace(/\s+/g, '');
 
     const firstDiffIdx = (() => {
+      if (isVarCheckFailure) return -1;
       const len = Math.max(exp.length, act.length);
       for (let i = 0; i < len; i++) {
-        if ((exp[i] ?? '').toLowerCase() !== (act[i] ?? '').toLowerCase()) return i;
+        if ((exp[i] ?? '') !== (act[i] ?? '')) return i;
       }
       return -1;
     })();
@@ -288,7 +298,7 @@ export const FeedbackPanel: React.FC<{
       return (
         <>
           {act.split('').map((ch, idx) => {
-            const differs = (exp[idx] ?? '').toLowerCase() !== ch.toLowerCase();
+            const differs = (exp[idx] ?? '') !== ch;
             return (
               <span
                 key={idx}
@@ -311,7 +321,7 @@ export const FeedbackPanel: React.FC<{
       return (
         <>
           {exp.split('').map((ch, idx) => {
-            const differs = (act[idx] ?? '').toLowerCase() !== ch.toLowerCase();
+            const differs = (act[idx] ?? '') !== ch;
             return (
               <span
                 key={idx}
@@ -338,9 +348,13 @@ export const FeedbackPanel: React.FC<{
               <h3 className="font-display text-base font-semibold flex items-center gap-1.5">
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {spaceOnlyDiff
-                    ? 'So close! Only spacing differs'
-                    : 'Almost there — compare the output'}
+                  {isVarCheckFailure
+                    ? 'Check your variable setup'
+                    : caseOnlyDiff
+                      ? 'So close! Check capitalization'
+                      : spaceOnlyDiff
+                        ? 'So close! Only spacing differs'
+                        : 'Almost there — compare the output'}
                 </span>
               </h3>
               {result.inputLabel && (
@@ -348,26 +362,38 @@ export const FeedbackPanel: React.FC<{
               )}
             </div>
 
+            {caseOnlyDiff && (
+              <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
+                Python is case-sensitive — match uppercase and lowercase letters exactly.
+              </div>
+            )}
+
             {spaceOnlyDiff && (
               <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
                 Your words and value match! Remember <code className="font-mono">print("a", b)</code> puts one space automatically between items.
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5">
-                <div className="text-xs font-bold text-[#766D64]">Expected</div>
-                <div className="mt-1 font-mono text-sm font-medium text-[#2B2623] whitespace-pre-wrap">
-                  {renderHighlightedExpected()}
+            {isVarCheckFailure ? (
+              <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-3 text-sm font-semibold text-[#9E3F1A] break-words">
+                {act}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5 min-w-0">
+                  <div className="text-xs font-bold text-[#766D64]">Expected</div>
+                  <div className="mt-1 font-mono text-sm font-medium text-[#2B2623] whitespace-pre-wrap break-words">
+                    {renderHighlightedExpected()}
+                  </div>
+                </div>
+                <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5 min-w-0">
+                  <div className="text-xs font-bold text-[#766D64]">Your output</div>
+                  <div className="mt-1 font-mono text-sm font-medium text-[#9E3F1A] whitespace-pre-wrap break-words">
+                    {renderHighlightedActual()}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-[12px] bg-white border-[1.5px] border-[#F6CCB5] p-2.5">
-                <div className="text-xs font-bold text-[#766D64]">Your output</div>
-                <div className="mt-1 font-mono text-sm font-medium text-[#9E3F1A] whitespace-pre-wrap">
-                  {renderHighlightedActual()}
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
