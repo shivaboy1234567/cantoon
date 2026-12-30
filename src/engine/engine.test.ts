@@ -208,3 +208,69 @@ test('Unit 2 Python preview handles lists, dicts, string tools, and Cafe Order S
     assert.equal(exec.testResults.every((t) => t.passed), true);
   }
 });
+
+test('Bridge Converter rounds match real Python semantics (rounds 2 & 4 fixed)', async () => {
+  const { BRIDGE_ROUNDS } = await import('../components/games/gameEngine.ts');
+  const gates = ['raw', 'int', 'str'] as const;
+
+  // Round 2: mixing raw and str on string inputs must produce glued text, NOT TypeError
+  const r2 = BRIDGE_ROUNDS[1];
+  const mixRawStr = r2.simulate('raw', 'str');
+  assert.equal(mixRawStr.err, undefined);
+  assert.match(mixRawStr.out, /56/);
+  assert.equal(r2.simulate('str', 'raw').err, undefined);
+  assert.equal(r2.simulate('int', 'raw').err, true);
+  assert.equal(r2.simulate('int', 'int').ok, true);
+
+  // Round 4: both raw and str are accepted and produce "Hi, Ada"
+  const r4 = BRIDGE_ROUNDS[3];
+  for (const g of gates) {
+    const res = r4.simulate(g);
+    const accepted = r4.acceptedGate1.includes(g);
+    assert.equal(res.ok, accepted, `Round 4 gate ${g} mismatch`);
+  }
+  assert.equal(r4.acceptedGate1.includes('raw'), true);
+  assert.equal(r4.acceptedGate1.includes('str'), true);
+  assert.equal(r4.acceptedGate1.includes('int'), false);
+});
+
+test('Game helpers compute honest stars, multipliers, and shuffle all items', async () => {
+  const { calculateGameStars, gameCreditMultiplier, shuffleWithSeed } = await import(
+    '../components/games/gameEngine.ts'
+  );
+  assert.equal(calculateGameStars(0), 3);
+  assert.equal(calculateGameStars(1), 2);
+  assert.equal(calculateGameStars(2), 2);
+  assert.equal(calculateGameStars(3), 1);
+
+  assert.equal(gameCreditMultiplier(0), 1);
+  assert.equal(gameCreditMultiplier(1), 0.5);
+  assert.equal(gameCreditMultiplier(4), 0.25);
+
+  const items = ['a', 'b', 'c', 'd'];
+  const s1 = shuffleWithSeed(items, 'seed-1');
+  const s2 = shuffleWithSeed(items, 'seed-1');
+  assert.deepEqual(s1, s2);
+  assert.deepEqual([...s1].sort(), items);
+});
+
+test('Concept games never inflate producePasses or promote a concept to mastered', () => {
+  const day1 = new Date('2026-12-01T10:00:00Z');
+  const day2 = new Date('2026-12-03T10:00:00Z');
+
+  let rec = getOrInitConcept({}, 'functions');
+  rec = applyExerciseOutcome(rec, { mode: 'write', passed: true, hintMultiplier: 1, fromGame: true, now: day1 });
+  rec = applyExerciseOutcome(rec, { mode: 'debug', passed: true, hintMultiplier: 1, fromGame: true, now: day2 });
+
+  assert.equal(rec.producePasses, 0);
+  assert.equal(rec.unassistedBugFixes, 0);
+  assert.notEqual(rec.state, 'mastered');
+});
+
+test('Python preview gives clear hint when int(input()) is called after input was already consumed', () => {
+  const code = 'raw = input()\nnum = int(raw)\nnum = int(input("enter a number"))\nprint(num * 2)';
+  const res = runPythonPreview(code, '7');
+  assert.ok('syntaxError' in res);
+  assert.equal(res.syntaxError.line, 3);
+  assert.match(res.syntaxError.plainMessage, /already read the test input/i);
+});

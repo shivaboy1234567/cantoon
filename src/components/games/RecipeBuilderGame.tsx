@@ -23,17 +23,17 @@ const ROUNDS: RecipeRound[] = [
     target: 11,
     tokens: ['tea', 'cake', '2', '+', '*'],
     minVars: 2,
-    hint: 'Two teas plus one cake: tea * 2 + cake.',
+    hint: 'Try doubling tea first, then adding cake.',
     explanation: 'Python runs * before +, so tea * 2 (6) + cake (5) = 11.',
   },
   {
     title: 'Round 2 · Double the bundle',
-    prompt: 'Use parentheses to make (pen + pad) * 2 equal 18.',
+    prompt: 'Make the expression equal 18 using both pen and pad.',
     vars: { pen: 2, pad: 7 },
     target: 18,
     tokens: ['pen', 'pad', '2', '+', '*', '(', ')'],
     minVars: 2,
-    hint: 'Wrap pen + pad in parentheses before multiplying by 2.',
+    hint: 'Wrap the addition inside parentheses before multiplying.',
     explanation: 'Parentheses force addition first: (2 + 7) * 2 = 18.',
   },
   {
@@ -43,18 +43,18 @@ const ROUNDS: RecipeRound[] = [
     target: 14,
     tokens: ['price', 'count', 'off', '*', '-', '+'],
     minVars: 3,
-    hint: 'Multiply price * count, then subtract off.',
+    hint: 'Multiply price and count first, then subtract the discount.',
     explanation: 'Reusing variable names keeps totals accurate when prices change.',
   },
   {
     title: 'Round 4 · Team score',
-    prompt: 'Make the expression hit exactly 20.',
+    prompt: 'Make the expression hit exactly 20 using both win and bonus.',
     vars: { win: 5, bonus: 3 },
     target: 20,
     tokens: ['win', 'bonus', '2', '4', '+', '*', '-', '(', ')'],
     minVars: 2,
-    hint: 'Try win * 4 or (win + bonus) * 2 + 4.',
-    explanation: 'Different expressions can evaluate to the exact same value.',
+    hint: 'Combine win and bonus first, then multiply by 2 and add 4 (or subtract to land on 20).',
+    explanation: 'Different expressions using both variables can evaluate to 20 — e.g. (win + bonus) * 2 + 4.',
   },
 ];
 
@@ -97,7 +97,7 @@ export const RecipeBuilderGame: React.FC<GameComponentProps> = ({ onComplete, on
       return;
     }
     if (usedVarCount < round.minVars) {
-      setFeedback(`Reuse at least ${round.minVars} named variables (hint: ${round.hint})`);
+      setFeedback(`Use at least ${round.minVars} different variable names from the list above. Hint: ${round.hint}`);
       setMistakes((m) => m + 1);
       onSound?.('miss');
       return;
@@ -107,7 +107,7 @@ export const RecipeBuilderGame: React.FC<GameComponentProps> = ({ onComplete, on
       setFeedback(null);
       onSound?.('pass');
     } else {
-      setFeedback(`Your expression gives ${live.value}, not ${round.target}. ${round.hint}`);
+      setFeedback(`Your expression gives ${live.value}, not ${round.target}. Try adjusting the order or adding parentheses.`);
       setMistakes((m) => m + 1);
       onSound?.('miss');
     }

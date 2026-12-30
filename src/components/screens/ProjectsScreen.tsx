@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -10,13 +10,14 @@ import {
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { PROJECTS, getProjectById } from '../../data/curriculum.ts';
-import { previewExecutionAdapter } from '../../engine/executionAdapter.ts';
+import { fetchAvailableRuntimes, sandboxExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { ExecutionResult } from '../../types/cantoon.ts';
 import { PipMascot, PipSpeechBubble, VerificationBadge } from '../shared/Primitives.tsx';
 import { CodeEditor } from '../lesson/CodeEditor.tsx';
 import { FeedbackPanel, OutputPanel } from '../lesson/LessonPanels.tsx';
 import { GameCardGrid } from '../games/GameCardGrid.tsx';
+import { SandboxPlayground } from './SandboxPlayground.tsx';
 
 export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   initialProjectId = null,
@@ -26,6 +27,19 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   const [activeMilestoneId, setActiveMilestoneId] = useState<string>('m1');
   const [resultMap, setResultMap] = useState<Record<string, ExecutionResult | null>>({});
   const [running, setRunning] = useState(false);
+  const [runtimeLabel, setRuntimeLabel] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAvailableRuntimes().then((list) => {
+      if (cancelled) return;
+      const py = list.find((r) => r.language === 'python' && r.status !== 'unavailable');
+      if (py) setRuntimeLabel(py.version);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeProject = activeProjectId ? getProjectById(activeProjectId) : null;
 
@@ -46,7 +60,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
     const handleRunMilestone = async () => {
       setRunning(true);
       const tests = [...milestone.visibleTests, ...milestone.hiddenTests];
-      const exec = await previewExecutionAdapter.run('python', code, tests);
+      const exec = await sandboxExecutionAdapter.run('python', code, tests);
       setResultMap((prev) => ({ ...prev, [recKey]: exec }));
       setRunning(false);
 
@@ -217,6 +231,8 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
               showLineNumbers={snapshot.preferences.editorLineNumbers}
               darkWell={snapshot.preferences.editorDarkWell}
               isRunning={running}
+              mode={result?.mode === 'preview' ? 'preview' : 'sandbox'}
+              runtimeLabel={runtimeLabel}
             />
             <OutputPanel result={result} isRunning={running} />
             <FeedbackPanel
@@ -305,6 +321,16 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
             </article>
           );
         })}
+      </div>
+
+      {/* Multi-language live sandbox */}
+      <div className="pt-4 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+        <SandboxPlayground
+          fontSize={snapshot.preferences.editorFontSize}
+          tabSize={snapshot.preferences.editorTabSize}
+          showLineNumbers={snapshot.preferences.editorLineNumbers}
+          darkWell={snapshot.preferences.editorDarkWell}
+        />
       </div>
 
       {/* Specialized Mini-Games for Unit 1 & Unit 2 */}

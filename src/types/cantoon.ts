@@ -81,6 +81,7 @@ export interface ExerciseStep {
     caption: string;
   };
   discoverPrintMode?: boolean;
+  discoverInputMode?: boolean;
   hints: HintItem[];
   tests?: TestCase[];
   explanation: string;
@@ -187,16 +188,26 @@ export interface ProjectDefinition {
   milestones: ProjectMilestone[];
 }
 
+export type SupportedLanguage = 'python' | 'javascript' | 'c' | 'cpp' | 'java' | 'go' | 'rust';
+
+export interface RuntimeInfo {
+  language: SupportedLanguage;
+  label: string;
+  status: 'live-local' | 'live-remote' | 'unavailable';
+  version: string;
+  extension: string;
+}
+
 export type ExecutionResult =
-  | { kind: 'ok'; mode: 'sandbox' | 'preview'; stdout: string; testResults: TestResult[]; durationMs: number }
-  | { kind: 'syntax-error'; mode: 'sandbox' | 'preview'; line: number; plainMessage: string; rawError: string }
-  | { kind: 'logic-mismatch'; mode: 'sandbox' | 'preview'; inputLabel?: string; expected: string; actual: string; stdout?: string; testResults?: TestResult[] }
-  | { kind: 'timeout'; mode: 'sandbox'; message: string }
-  | { kind: 'system-error'; mode: 'sandbox' | 'preview'; message: string };
+  | { kind: 'ok'; mode: 'sandbox' | 'preview'; runtimeLabel?: string; stdout: string; testResults: TestResult[]; durationMs: number }
+  | { kind: 'syntax-error'; mode: 'sandbox' | 'preview'; runtimeLabel?: string; line: number; plainMessage: string; rawError: string }
+  | { kind: 'logic-mismatch'; mode: 'sandbox' | 'preview'; runtimeLabel?: string; inputLabel?: string; expected: string; actual: string; stdout?: string; testResults?: TestResult[] }
+  | { kind: 'timeout'; mode: 'sandbox'; runtimeLabel?: string; message: string }
+  | { kind: 'system-error'; mode: 'sandbox' | 'preview'; runtimeLabel?: string; message: string };
 
 export interface ExecutionAdapter {
   readonly mode: 'sandbox' | 'preview';
-  run(language: 'python' | 'javascript', code: string, tests?: TestCase[]): Promise<ExecutionResult>;
+  run(language: SupportedLanguage, code: string, tests?: TestCase[], stdin?: string): Promise<ExecutionResult>;
 }
 
 export interface LearnerPreferences {

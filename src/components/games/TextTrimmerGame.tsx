@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Scissors } from 'lucide-react';
 import { ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface TrimmerRound {
   title: string;
@@ -63,6 +64,7 @@ export const TextTrimmerGame: React.FC<GameComponentProps> = ({ onComplete, onSo
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledOptions = shuffleWithSeed(round.options, `trim-${roundIdx}`);
   const pickedOption = round.options.find((o) => o.id === picked);
 
   const handlePick = (id: string) => {
@@ -114,15 +116,27 @@ export const TextTrimmerGame: React.FC<GameComponentProps> = ({ onComplete, onSo
         </div>
         <Scissors className="w-5 h-5 text-[#176642] shrink-0" aria-hidden="true" />
         <div>
-          <div className="text-[11px] font-bold text-[#176642] uppercase tracking-wide">Preview result</div>
+          <div className="text-[11px] font-bold text-[#176642] uppercase tracking-wide">Target result</div>
           <code className="font-mono text-sm font-bold text-[#2B2623]">
-            {pickedOption ? pickedOption.resultPreview : 'Tap a tool below'}
+            {round.options.find((o) => o.id === round.correctId)?.resultPreview}
           </code>
         </div>
       </div>
 
+      {feedback !== 'idle' && pickedOption && (
+        <div
+          className={`rounded-[14px] border-[1.5px] px-4 py-2.5 text-xs font-mono font-bold ${
+            feedback === 'right'
+              ? 'bg-[#E3F7EC] border-[#78CFA2] text-[#176642]'
+              : 'bg-[#FFF1E8] border-[#F2B696] text-[#9E3F1A]'
+          }`}
+        >
+          Your choice {pickedOption.label} produces → {pickedOption.resultPreview}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {round.options.map((opt) => {
+        {shuffledOptions.map((opt) => {
           const isPicked = picked === opt.id;
           const isRight = feedback === 'right' && opt.id === round.correctId;
           const isWrong = feedback === 'wrong' && isPicked;

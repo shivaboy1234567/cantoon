@@ -1,4 +1,11 @@
-import type { ExecutionAdapter, ExecutionResult, TestCase, TestResult } from '../types/cantoon.ts';
+import type {
+  ExecutionAdapter,
+  ExecutionResult,
+  RuntimeInfo,
+  SupportedLanguage,
+  TestCase,
+  TestResult,
+} from '../types/cantoon.ts';
 
 export type PyValue =
   | number
@@ -594,9 +601,22 @@ function evalExpr(
       return val;
     }
     if (fnName === 'int') {
+      const beforeCursor = inputCursor.idx;
       const val = evalExpr(args[0] ?? '0', env, inputs, inputCursor, lineNum);
       const parsed = parseInt(String(val), 10);
       if (Number.isNaN(parsed)) {
+        if (
+          String(val) === '' &&
+          inputs.length > 0 &&
+          inputCursor.idx > beforeCursor &&
+          beforeCursor >= inputs.length
+        ) {
+          throw new PySyntaxError(
+            lineNum,
+            'You already read the test input on an earlier line! Remove this extra input() call and reuse the variable you already have (like num).',
+            `EOFError / ValueError: input() called after all ${inputs.length} test input(s) were consumed`,
+          );
+        }
         throw new PySyntaxError(
           lineNum,
           `int() could not convert "${String(val)}" into a whole number.`,
@@ -1074,3 +1094,70 @@ export const previewExecutionAdapter: ExecutionAdapter = {
     };
   },
 };
+
+let cachedClientRuntimes: RuntimeInfo[] | null = null;
+
+export async function fetchAvailableRuntimes(): Promise<RuntimeInfo[]> {
+  if (cachedClientRuntimes) return cachedClientRuntimes;
+  try {
+    const resp = await fetch('/api/runtimes');
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as { runtimes?: RuntimeInfo[] };
+    if (Array.isArray(data.runtimes)) {
+      cachedClientRuntimes = data.runtimes;
+      return data.runtimes;
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export const sandboxExecutionAdapter: ExecutionAdapter = {
+  mode: 'sandbox',
+  async run(
+    language: SupportedLanguage,
+    code: string,
+    tests?: TestCase[],
+    stdin?: string,
+  ): Promise<ExecutionResult> {
+    try {
+      const resp = await fetch('/api/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language, code, tests, stdin }),
+      });
+
+      if (resp.status === 404 || resp.status === 502 || resp.status === 503) {
+        if (language === 'python') {
+          return previewExecutionAdapter.run('python', code, tests, stdin);
+        }
+        return {
+          kind: 'system-error',
+          mode: 'sandbox',
+          message: `The live ${language} runner is temporarily unavailable.`,
+        };
+      }
+
+      const data = (await resp.json()) as ExecutionResult;
+      if (!data || typeof data !== 'object' || !('kind' in data)) {
+        return {
+          kind: 'system-error',
+          mode: 'sandbox',
+          message: 'Unexpected response from code runner.',
+        };
+      }
+      return data;
+    } catch {
+      if (language === 'python') {
+        return previewExecutionAdapter.run('python', code, tests, stdin);
+      }
+      return {
+        kind: 'system-error',
+        mode: 'sandbox',
+        message: 'Could not reach the code execution server. Check your connection and retry.',
+      };
+    }
+  },
+};
+

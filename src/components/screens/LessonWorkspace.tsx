@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { getConceptById, getLessonById } from '../../data/curriculum.ts';
-import { previewExecutionAdapter } from '../../engine/executionAdapter.ts';
+import { fetchAvailableRuntimes, sandboxExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { hintCreditMultiplierForMaxTier } from '../../engine/mastery.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { ExecutionResult, HintItem, NavTab } from '../../types/cantoon.ts';
-import { PipMascot, PipSpeechBubble, ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
+import { PipMascot, PipSpeechBubble, ProgressPill, ReadOnlyCodeBlock, renderHighlightedLine } from '../shared/Primitives.tsx';
 import { CodeEditor } from '../lesson/CodeEditor.tsx';
 import { CodePuzzle } from '../lesson/CodePuzzle.tsx';
 import { FeedbackPanel, HintDrawer, OutputPanel, RefresherCard } from '../lesson/LessonPanels.tsx';
@@ -52,10 +52,13 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [discoverAlt, setDiscoverAlt] = useState(false);
   const [printMode, setPrintMode] = useState<'word' | 'var' | 'both'>('word');
+  const [inputStage, setInputStage] = useState<'raw' | 'oops' | 'int'>('raw');
+  const [sampleInput, setSampleInput] = useState<'7' | '5' | '12'>('7');
   const [placedTokenIds, setPlacedTokenIds] = useState<string[]>([]);
   const [codeValue, setCodeValue] = useState('');
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [runtimeLabel, setRuntimeLabel] = useState<string | undefined>(undefined);
   const [whyChoice, setWhyChoice] = useState<string | null>(null);
   const [stepPassed, setStepPassed] = useState(false);
   const [revealedHints, setRevealedHints] = useState(0);
@@ -79,6 +82,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
     setSelectedOption(null);
     setDiscoverAlt(false);
     setPrintMode('word');
+    setInputStage('raw');
+    setSampleInput('7');
     setPlacedTokenIds([]);
     setExecResult(null);
     setWhyChoice(null);
@@ -97,6 +102,18 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
         : step.starterCode ?? '';
     setCodeValue(initialStarter);
   }, [step?.id, useAltVariant]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAvailableRuntimes().then((list) => {
+      if (cancelled) return;
+      const py = list.find((r) => r.language === 'python' && r.status !== 'unavailable');
+      if (py) setRuntimeLabel(py.version);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,7 +279,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
   const handleRunCode = async () => {
     setIsRunning(true);
     setOutputUnread(true);
-    const result = await previewExecutionAdapter.run('python', codeValue, activeTests);
+    const result = await sandboxExecutionAdapter.run('python', codeValue, activeTests);
     setExecResult(result);
     setIsRunning(false);
     setMobilePane('output');
@@ -617,7 +634,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                       <>Leaving off the quotes tells Python: <strong>open the variable box</strong> and print the value inside (<code className="font-mono font-bold">6</code>).</>
                     )}
                     {printMode === 'both' && (
-                      <>A <strong>comma</strong> lets you print a quoted label AND a variable together — Python adds one space automatically. Watch capitals: <code className="font-mono font-bold">"Total:"</code> ≠ <code className="font-mono font-bold">"total:"</code>.</>
+                      <>A <strong>comma</strong> lets you print a quoted label AND a variable together — Python adds one space automatically. Uppercase and lowercase both pass!</>
                     )}
                   </div>
 
@@ -631,6 +648,131 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                   </button>
                 </div>
               )}
+
+              {/* DISCOVER Interactive raw = input() & num = int(raw) Explorer */}
+              {step.kind === 'discover' && step.discoverInputMode && (() => {
+                const n = Number(sampleInput);
+                const snippetLines =
+                  inputStage === 'raw'
+                    ? ['raw = input()', 'print(raw)']
+                    : inputStage === 'oops'
+                      ? ['raw = input()', 'print(raw * 2)']
+                      : ['raw = input()', 'num = int(raw)', 'print(num * 2)'];
+                const outValue =
+                  inputStage === 'raw'
+                    ? `"${sampleInput}"`
+                    : inputStage === 'oops'
+                      ? `"${sampleInput}${sampleInput}"`
+                      : String(n * 2);
+                const typeBadge =
+                  inputStage === 'int' ? 'int (number)' : 'str (text)';
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-[#5C554E]">Try typing:</span>
+                      {(['7', '5', '12'] as const).map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setSampleInput(val)}
+                          className={`px-3.5 py-1.5 rounded-[12px] border-[1.5px] border-b-[2px] font-mono text-xs font-bold transition-colors ${
+                            sampleInput === val
+                              ? 'bg-[#2558E5] border-[#1D49C4] border-b-[#153796] text-white'
+                              : 'bg-white border-[#E2D7C6] border-b-[#CFC1AD] text-[#2B2623] hover:bg-[#ECF6FF]'
+                          }`}
+                        >
+                          {val}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="tablist" aria-label="Explore input conversion steps">
+                      {[
+                        { id: 'raw' as const, label: '1. raw = input()', badge: 'Always returns text' },
+                        { id: 'oops' as const, label: '2. raw * 2', badge: 'Text repeats!' },
+                        { id: 'int' as const, label: '3. num = int(raw)', badge: 'Real math works' },
+                      ].map((tab) => {
+                        const active = inputStage === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setInputStage(tab.id)}
+                            className={`rounded-[16px] border-[1.5px] border-b-[3px] px-3.5 py-3 text-left transition-all ${
+                              active
+                                ? 'bg-[#FFF8DC] border-[#EAC760] border-b-[#D5AE3C] text-[#5C3D00]'
+                                : 'bg-[#FCF7EE] border-[#EAE1D3] border-b-[#DDD0BD] text-[#5C554E] hover:bg-white'
+                            }`}
+                          >
+                            <div className="font-mono text-xs font-extrabold">{tab.label}</div>
+                            <div className="text-[11px] font-semibold opacity-80 mt-0.5">{tab.badge}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="rounded-[20px] bg-[#192130] border-[1.5px] border-b-[3px] border-[#2C374C] border-b-[#121826] p-5 space-y-3">
+                      <div className="font-mono text-sm">
+                        {snippetLines.map((ln, idx) => renderHighlightedLine(ln, idx, true))}
+                      </div>
+
+                      <div className="pt-3 border-t border-[#2C374C] flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                          <span className="text-[#9AA5B4]">box holds:</span>
+                          <span className="px-2.5 py-1 rounded-[10px] bg-[#2C374C] text-[#CFE0FF] font-bold">
+                            {inputStage === 'int' ? `num = ${n}` : `raw = "${sampleInput}"`}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              inputStage === 'int'
+                                ? 'bg-[#176642] text-[#EAF9F1]'
+                                : 'bg-[#7A3015] text-[#FFF1E8]'
+                            }`}
+                          >
+                            {typeBadge}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono text-[#9AA5B4]">Output:</span>
+                          <span
+                            key={`${inputStage}-${sampleInput}`}
+                            className={`px-3.5 py-1.5 rounded-[12px] font-mono text-base font-bold animate-cantoon-pop ${
+                              inputStage === 'oops'
+                                ? 'bg-[#7A3015] text-[#FFF1E8]'
+                                : 'bg-[#176642] text-[#EAF9F1]'
+                            }`}
+                          >
+                            {outValue}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[16px] bg-[#ECF6FF] border-[1.5px] border-[#9ED0F7] px-4 py-3 text-xs sm:text-sm font-semibold text-[#165482] leading-relaxed">
+                      {inputStage === 'raw' && (
+                        <>Even when you type digits like <code className="font-mono font-bold">{sampleInput}</code>, Python’s <code className="font-mono font-bold">input()</code> ALWAYS hands back text in quotes (<code className="font-mono font-bold">"{sampleInput}"</code>).</>
+                      )}
+                      {inputStage === 'oops' && (
+                        <>Uh-oh! Multiplying text <code className="font-mono font-bold">"{sampleInput}"</code> by 2 glues two copies together into <code className="font-mono font-bold">"{sampleInput}{sampleInput}"</code> instead of doubling the number.</>
+                      )}
+                      {inputStage === 'int' && (
+                        <>That’s what <code className="font-mono font-bold">num = int(raw)</code> fixes! It unwraps the quotes so <code className="font-mono font-bold">num</code> is the real number <code className="font-mono font-bold">{n}</code> — now <code className="font-mono font-bold">num * 2</code> prints <code className="font-mono font-bold">{n * 2}</code>!</>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="cantoon-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm min-h-[46px]"
+                    >
+                      <span>Got it, let me try</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* HOOK & PREDICT Options */}
               {(step.kind === 'hook' || step.mode === 'predict') && (
@@ -848,6 +990,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
                 showLineNumbers={snapshot.preferences.editorLineNumbers}
                 darkWell={snapshot.preferences.editorDarkWell}
                 isRunning={isRunning}
+                mode={execResult?.mode === 'preview' ? 'preview' : 'sandbox'}
+                runtimeLabel={runtimeLabel}
                 describedById="lesson-output-console"
               />
             </div>
@@ -921,7 +1065,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             <ul className="space-y-2 text-sm font-semibold text-[#5C554E]">
               <li><strong className="text-[#2B2623]">Ctrl/Cmd + Enter</strong> runs your code immediately.</li>
               <li><strong className="text-[#2B2623]">Tab</strong> inserts spaces matching your editor setting.</li>
-              <li><strong className="text-[#2B2623]">Preview Mode</strong> checks a deterministic Python subset locally in your browser.</li>
+              <li><strong className="text-[#2B2623]">Live sandbox</strong> runs real Python in an isolated runner (and falls back locally if offline).</li>
               <li><strong className="text-[#2B2623]">Hints</strong> never block progress and clearly show credit impact before reveal.</li>
             </ul>
             <button

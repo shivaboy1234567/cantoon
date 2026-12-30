@@ -207,6 +207,7 @@ export function applyExerciseOutcome(
     mode: ExerciseMode;
     passed: boolean;
     hintMultiplier: 1 | 0.5 | 0.25 | 0;
+    fromGame?: boolean;
     now?: Date;
   },
 ): ConceptProgressRecord {
@@ -232,6 +233,24 @@ export function applyExerciseOutcome(
   if (opts.hintMultiplier === 0) {
     next.nextReviewDate = addDaysIsoDate(today, 1);
     next.reviewIntervalIndex = 0;
+    return next;
+  }
+
+  if (opts.fromGame) {
+    // Concept mini-games reinforce understanding but can never substitute for typed code
+    // or promote a concept to "mastered" on their own.
+    if (opts.hintMultiplier === 1) {
+      next.predictPasses += 1;
+    } else if (next.predictPasses === 0 && next.arrangePasses === 0 && next.modifyPasses === 0 && next.producePasses === 0) {
+      next.predictPasses += 1;
+    }
+    const intervalIdx = Math.min(next.reviewIntervalIndex, REVIEW_INTERVALS_DAYS.length - 1);
+    next.nextReviewDate = addDaysIsoDate(today, REVIEW_INTERVALS_DAYS[intervalIdx]);
+    next.reviewIntervalIndex = Math.min(intervalIdx + 1, REVIEW_INTERVALS_DAYS.length - 1);
+    // Preserve existing mastered status if already earned via real typed code,
+    // otherwise cap at getting-comfortable/practising via computeMasteryState.
+    const computed = computeMasteryState(next);
+    next.state = current.state === 'mastered' ? 'mastered' : computed === 'mastered' ? 'practising' : computed;
     return next;
   }
 

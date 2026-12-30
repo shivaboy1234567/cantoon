@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, ScanSearch } from 'lucide-react';
 import { ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface ConveyorRound {
   title: string;
@@ -64,6 +65,7 @@ export const ConveyorLoopGame: React.FC<GameComponentProps> = ({ onComplete, onS
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledOptions = shuffleWithSeed(round.options, `conveyor-${roundIdx}`);
 
   const handlePick = (id: string) => {
     if (feedback === 'right') return;
@@ -144,7 +146,7 @@ export const ConveyorLoopGame: React.FC<GameComponentProps> = ({ onComplete, onS
       </div>
 
       <div className="grid grid-cols-1 gap-2.5">
-        {round.options.map((opt) => {
+        {shuffledOptions.map((opt) => {
           const isPicked = picked === opt.id;
           const isRight = feedback === 'right' && opt.id === round.correctId;
           const isWrong = feedback === 'wrong' && isPicked;

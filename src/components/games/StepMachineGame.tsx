@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Footprints } from 'lucide-react';
 import { ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface LoopRound {
   title: string;
@@ -17,18 +18,18 @@ interface LoopRound {
 
 const ROUNDS: LoopRound[] = [
   {
-    title: 'Round 1 · Accumulate range(1, 4)',
+    title: 'Round 1 · Loop trace',
     code: 'total = 0\nfor n in range(1, 4):\n    total = total + n\nprint(total)',
     stones: [1, 2, 3],
     stepDeltas: [1, 2, 3],
     startTotal: 0,
-    question: 'After the loop hops all stones, what does print(total) output?',
+    question: 'After the loop finishes, what does print(total) output?',
     choices: [4, 6, 10],
     answer: 6,
     explanation: 'range(1, 4) yields 1, 2, and 3 (stops before 4). 0 + 1 + 2 + 3 = 6.',
   },
   {
-    title: 'Round 2 · Hop by 2s',
+    title: 'Round 2 · Stepped range',
     code: 'count = 0\nfor i in range(0, 6, 2):\n    count = count + 1\nprint(count)',
     stones: [0, 2, 4],
     stepDeltas: [1, 1, 1],
@@ -39,7 +40,7 @@ const ROUNDS: LoopRound[] = [
     explanation: 'range(0, 6, 2) steps through 0, 2, and 4 — that is 3 hops total.',
   },
   {
-    title: 'Round 3 · While countdown',
+    title: 'Round 3 · Countdown loop',
     code: 'fuel = 6\nhops = 0\nwhile fuel > 0:\n    fuel = fuel - 2\n    hops = hops + 1\nprint(hops)',
     stones: [6, 4, 2],
     stepDeltas: [1, 1, 1],
@@ -60,6 +61,8 @@ export const StepMachineGame: React.FC<GameComponentProps> = ({ onComplete, onSo
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledChoices = shuffleWithSeed(round.choices, `step-${roundIdx}`);
+  const revealStones = status === 'right' || stepCursor > 0;
   const runningTotal =
     round.startTotal +
     round.stepDeltas.slice(0, stepCursor).reduce((sum, d) => sum + d, 0);
@@ -124,37 +127,42 @@ export const StepMachineGame: React.FC<GameComponentProps> = ({ onComplete, onSo
             </span>
           </div>
 
-          <div className="flex items-center justify-center gap-3 py-2">
-            {round.stones.map((stone, i) => {
-              const visited = i < stepCursor;
-              const current = i === stepCursor - 1;
-              return (
-                <div
-                  key={i}
-                  className={`w-16 h-16 rounded-[18px] border-[2px] border-b-[4px] flex flex-col items-center justify-center font-mono transition-all ${
-                    visited
-                      ? 'bg-[#EAF9F1] border-[#41B883] border-b-[#1F7A52] text-[#176642]'
-                      : 'bg-white border-[#F2D377] border-b-[#DFBA4D] text-[#745000]'
-                  } ${current ? '-translate-y-1' : ''}`}
-                >
-                  <span className="text-[10px] font-bold opacity-75">step {i + 1}</span>
-                  <span className="text-lg font-bold tabular-nums">{stone}</span>
-                </div>
-              );
-            })}
+          <div className="flex items-center justify-center gap-3 py-2 min-h-[82px]">
+            {revealStones ? (
+              round.stones.slice(0, stepCursor).map((stone, i) => {
+                const current = i === stepCursor - 1;
+                return (
+                  <div
+                    key={i}
+                    className={`w-16 h-16 rounded-[18px] border-[2px] border-b-[4px] flex flex-col items-center justify-center font-mono transition-all bg-[#EAF9F1] border-[#41B883] border-b-[#1F7A52] text-[#176642] ${
+                      current ? '-translate-y-1' : ''
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold opacity-75">step {i + 1}</span>
+                    <span className="text-lg font-bold tabular-nums">{stone}</span>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="px-4 py-3 rounded-[16px] bg-white/80 border-[1.5px] border-dashed border-[#DFBA4D] text-xs font-bold text-[#745000] text-center">
+                Stones stay hidden until you predict or step the loop
+              </div>
+            )}
           </div>
 
           <button
             type="button"
             onClick={handleStep}
-            disabled={stepCursor >= round.stones.length}
+            disabled={status !== 'right' && stepCursor >= round.stones.length}
             className="cantoon-btn-butter w-full py-2.5 text-xs inline-flex items-center justify-center gap-2 min-h-[42px] disabled:opacity-50"
           >
             <Footprints className="w-4 h-4" aria-hidden="true" />
             <span>
               {stepCursor >= round.stones.length
                 ? 'Loop finished!'
-                : `Hop next iteration (${stepCursor}/${round.stones.length})`}
+                : stepCursor === 0
+                  ? 'Reveal first step (or answer below)'
+                  : 'Hop next step'}
             </span>
           </button>
         </div>
@@ -164,7 +172,7 @@ export const StepMachineGame: React.FC<GameComponentProps> = ({ onComplete, onSo
       <div className="space-y-2.5">
         <p className="text-sm font-bold text-[#2B2623]">{round.question}</p>
         <div className="grid grid-cols-3 gap-3">
-          {round.choices.map((c) => {
+          {shuffledChoices.map((c) => {
             const isRight = status === 'right' && c === round.answer;
             const isWrong = status === 'wrong' && picked === c;
             return (

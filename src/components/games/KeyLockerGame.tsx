@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, KeyRound } from 'lucide-react';
 import { ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface LockerRound {
   title: string;
@@ -74,6 +75,7 @@ export const KeyLockerGame: React.FC<GameComponentProps> = ({ onComplete, onSoun
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledOptions = shuffleWithSeed(round.options, `locker-${roundIdx}`);
 
   const handlePick = (id: string) => {
     if (feedback === 'right') return;
@@ -127,13 +129,15 @@ export const KeyLockerGame: React.FC<GameComponentProps> = ({ onComplete, onSoun
               <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{locker.key}</span>
             </div>
-            <div className="mt-1 font-mono text-base font-bold text-[#2B2623]">{locker.val}</div>
+            <div className="mt-1 font-mono text-base font-bold text-[#2B2623]">
+              {feedback === 'right' ? locker.val.replace(' (new!)', '') : 'locked'}
+            </div>
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {round.options.map((opt) => {
+        {shuffledOptions.map((opt) => {
           const isPicked = picked === opt.id;
           const isRight = feedback === 'right' && opt.id === round.correctId;
           const isWrong = feedback === 'wrong' && isPicked;

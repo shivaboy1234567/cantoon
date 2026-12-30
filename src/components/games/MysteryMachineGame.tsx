@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, FlaskConical } from 'lucide-react';
 import { ProgressPill } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface MachineRound {
   title: string;
@@ -16,7 +17,7 @@ interface MachineRound {
 
 const ROUNDS: MachineRound[] = [
   {
-    title: 'Round 1 · Test the tripler',
+    title: 'Round 1 · Unknown box A',
     fnName: 'mystery(x)',
     testInputs: [1, 2, 4, 5],
     compute: (x) => x * 3,
@@ -30,7 +31,7 @@ const ROUNDS: MachineRound[] = [
     explanation: 'Every input comes back multiplied by 3 — so mystery(7) returns 21.',
   },
   {
-    title: 'Round 2 · Double plus one',
+    title: 'Round 2 · Unknown box B',
     fnName: 'spark(x)',
     testInputs: [0, 2, 3, 5],
     compute: (x) => x * 2 + 1,
@@ -44,7 +45,7 @@ const ROUNDS: MachineRound[] = [
     explanation: 'Notice 0 → 1, 2 → 5, 5 → 11: double the input and add 1!',
   },
   {
-    title: 'Round 3 · Countdown shift',
+    title: 'Round 3 · Unknown box C',
     fnName: 'shift(x)',
     testInputs: [10, 6, 4, 15],
     compute: (x) => x - 4,
@@ -68,6 +69,8 @@ export const MysteryMachineGame: React.FC<GameComponentProps> = ({ onComplete, o
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledOptions = shuffleWithSeed(round.options, `mystery-${roundIdx}`);
+  const needsMoreSamples = samples.length < 2;
 
   const feedInput = (val: number) => {
     const out = round.compute(val);
@@ -174,19 +177,24 @@ export const MysteryMachineGame: React.FC<GameComponentProps> = ({ onComplete, o
       {/* Return Rule Picker */}
       <div className="space-y-2.5">
         <p className="text-sm font-bold text-[#2B2623]">
-          Which <code className="font-mono">return</code> line is hiding inside the machine?
+          Which <code className="font-mono">return</code> line is hiding inside the machine?{' '}
+          {needsMoreSamples && (
+            <span className="text-xs font-semibold text-[#9E3F1A]">
+              (Test {2 - samples.length} more sample{2 - samples.length === 1 ? '' : 's'} first)
+            </span>
+          )}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {round.options.map((opt) => {
+          {shuffledOptions.map((opt) => {
             const isRight = status === 'right' && opt.id === round.correctId;
             const isWrong = status === 'wrong' && picked === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
-                disabled={status === 'right'}
+                disabled={status === 'right' || needsMoreSamples}
                 onClick={() => pickRule(opt.id)}
-                className={`rounded-[18px] border-[1.5px] border-b-[4px] px-4 py-3.5 font-mono text-sm font-bold min-h-[54px] transition-all active:translate-y-[1px] ${
+                className={`rounded-[18px] border-[1.5px] border-b-[4px] px-4 py-3.5 font-mono text-sm font-bold min-h-[54px] transition-all active:translate-y-[1px] disabled:opacity-55 ${
                   isRight
                     ? 'bg-[#EAF9F1] border-[#41B883] border-b-[#1F7A52] text-[#176642]'
                     : isWrong

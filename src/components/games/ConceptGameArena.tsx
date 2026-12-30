@@ -38,6 +38,12 @@ import { ConveyorLoopGame } from './ConveyorLoopGame.tsx';
 import { KeyLockerGame } from './KeyLockerGame.tsx';
 import { JarCounterGame } from './JarCounterGame.tsx';
 import { TextTrimmerGame } from './TextTrimmerGame.tsx';
+import {
+  calculateGameStars,
+  clearGameProgress,
+  gameCreditMultiplier,
+  gameHintTierLabel,
+} from './gameEngine.ts';
 
 export const GameIcon: React.FC<{ iconKey: ConceptGameMeta['iconKey']; className?: string }> = ({
   iconKey,
@@ -69,6 +75,7 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
     attempts: number;
     firstTry: boolean;
     mistakes: number;
+    stars: 1 | 2 | 3;
     xpEarned: number;
     alreadyEarned: boolean;
   } | null>(null);
@@ -107,23 +114,29 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
   };
 
   const handleComplete = (stats: { attempts: number; firstTry: boolean; mistakes: number }) => {
+    const multiplier = gameCreditMultiplier(stats.mistakes);
+    const stars = calculateGameStars(stats.mistakes);
+    const earned = Math.round(meta.xpBase * multiplier);
+    clearGameProgress(meta.gameId);
     recordExerciseAttempt({
       conceptId: meta.conceptId,
       mode: meta.exerciseMode,
       passed: true,
-      hintTierMax: 'none',
-      hintMultiplier: 1,
-      isFirstTry: stats.firstTry,
+      hintTierMax: gameHintTierLabel(stats.mistakes),
+      hintMultiplier: multiplier,
+      isFirstTry: stats.mistakes === 0,
       timeToFirstActionMs: 1200,
       outcomeKind: 'concept_game_completed',
       xpLabel: `Game: ${meta.title} (${concept.shortTitle})`,
       xpBase: meta.xpBase,
       eventId,
       minutesDelta: meta.estimatedMinutes,
+      fromGame: true,
     });
     setSummary({
       ...stats,
-      xpEarned: alreadySolvedBefore ? 0 : meta.xpBase,
+      stars,
+      xpEarned: alreadySolvedBefore ? 0 : earned,
       alreadyEarned: alreadySolvedBefore,
     });
     playSoftFeedbackSound('pass', snapshot.preferences.soundEnabled);
@@ -190,8 +203,24 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
           <div className="cantoon-card p-6 sm:p-10 text-center space-y-6 animate-cantoon-pop max-w-[620px] mx-auto">
             <div className="flex flex-col items-center gap-3">
               <PipMascot mood="celebrate" size={104} ring className="animate-cantoon-wiggle" />
+              <div className="flex items-center gap-1.5" aria-label={`${summary.stars} out of 3 stars`}>
+                {[1, 2, 3].map((n) => (
+                  <Star
+                    key={n}
+                    className={`w-7 h-7 transition-transform ${
+                      n <= summary.stars
+                        ? 'text-[#D5AE3C] fill-[#FFE38A] scale-105'
+                        : 'text-[#DDD0BD]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
               <PipSpeechBubble direction="left" tone="leaf" className="text-center">
-                You beat <strong>{meta.title}</strong>! That concept is locking right in.
+                You beat <strong>{meta.title}</strong>!{' '}
+                {summary.stars === 3
+                  ? 'Zero mistakes — super clean run!'
+                  : `${summary.mistakes} mistake${summary.mistakes === 1 ? '' : 's'} — replay to grab all 3 stars.`}
               </PipSpeechBubble>
             </div>
 
@@ -206,16 +235,16 @@ export const ConceptGameArena: React.FC<{ conceptId: string; returnTab: NavTab }
                 </div>
               </div>
               <div className="rounded-[18px] bg-[#EAF9F1] border-[1.5px] border-[#8CD9B2] p-3">
-                <div className="text-[11px] font-bold text-[#176642]">Checks</div>
+                <div className="text-[11px] font-bold text-[#176642]">Mistakes</div>
                 <div className="font-display text-xl font-semibold text-[#176642] tabular-nums mt-0.5">
-                  {summary.attempts}
+                  {summary.mistakes}
                 </div>
               </div>
               <div className="rounded-[18px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] p-3">
-                <div className="text-[11px] font-bold text-[#745000]">Status</div>
+                <div className="text-[11px] font-bold text-[#745000]">Rating</div>
                 <div className="font-display text-base font-semibold text-[#745000] mt-1 inline-flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>{summary.firstTry ? 'Clean!' : 'Cleared'}</span>
+                  <span>{summary.stars}/3 stars</span>
                 </div>
               </div>
             </div>

@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { LESSONS, PLACEMENT_ITEMS, UNITS } from '../../data/curriculum.ts';
-import { previewExecutionAdapter } from '../../engine/executionAdapter.ts';
+import { fetchAvailableRuntimes, sandboxExecutionAdapter } from '../../engine/executionAdapter.ts';
 import { playSoftFeedbackSound } from '../../engine/audio.ts';
 import type { ExecutionResult, ExerciseStep, NavTab } from '../../types/cantoon.ts';
 import { PipMascot, ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
@@ -45,6 +45,19 @@ export const PracticeSessionView: React.FC<{
   const [code, setCode] = useState(items[0]?.starterCode ?? '');
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [runtimeLabel, setRuntimeLabel] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAvailableRuntimes().then((list) => {
+      if (cancelled) return;
+      const py = list.find((r) => r.language === 'python' && r.status !== 'unavailable');
+      if (py) setRuntimeLabel(py.version);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const item = items[idx];
 
@@ -98,7 +111,7 @@ export const PracticeSessionView: React.FC<{
   const handleRun = async () => {
     if (!item) return;
     setIsRunning(true);
-    const res = await previewExecutionAdapter.run('python', code, item.tests);
+    const res = await sandboxExecutionAdapter.run('python', code, item.tests);
     setExecResult(res);
     setIsRunning(false);
     const ok = res.kind === 'ok';
@@ -246,6 +259,8 @@ export const PracticeSessionView: React.FC<{
                   tabSize={snapshot.preferences.editorTabSize}
                   showLineNumbers={snapshot.preferences.editorLineNumbers}
                   darkWell={snapshot.preferences.editorDarkWell}
+                  mode={execResult?.mode === 'preview' ? 'preview' : 'sandbox'}
+                  runtimeLabel={runtimeLabel}
                 />
                 <OutputPanel result={execResult} isRunning={isRunning} />
                 <FeedbackPanel

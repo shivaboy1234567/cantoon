@@ -231,22 +231,28 @@ export const MasteryIndicator: React.FC<{
   );
 };
 
-export const ExecutionModeBanner: React.FC<{ mode: 'sandbox' | 'preview' }> = ({ mode }) => {
+export const ExecutionModeBanner: React.FC<{
+  mode: 'sandbox' | 'preview';
+  runtimeLabel?: string;
+}> = ({ mode, runtimeLabel }) => {
   if (mode === 'sandbox') {
     return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF9F1] border border-[#8CD9B2] text-[#176642] text-xs font-bold whitespace-nowrap">
+      <div
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF9F1] border border-[#8CD9B2] text-[#176642] text-xs font-bold whitespace-nowrap"
+        title="Executes real code inside an isolated server sandbox"
+      >
         <Terminal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>Sandboxed Python 3.12</span>
+        <span>{runtimeLabel ? `${runtimeLabel} · Live` : 'Live sandbox'}</span>
       </div>
     );
   }
   return (
     <div
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#F2D377] text-[#745000] text-xs font-bold whitespace-nowrap"
-      title="Runs a deterministic Python subset locally in your browser rather than a live container"
+      title="Fallback check running locally in your browser"
     >
       <CircleDot className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span>Preview Mode · simulated check</span>
+      <span>Preview Mode · fallback</span>
     </div>
   );
 };
@@ -328,9 +334,35 @@ const PY_KEYWORDS = new Set([
   'not',
 ]);
 
-const PY_BUILTINS = new Set(['print', 'int', 'str', 'len', 'input', 'range']);
+const PY_BUILTINS = new Set([
+  'print',
+  'int',
+  'str',
+  'float',
+  'bool',
+  'len',
+  'input',
+  'range',
+  'sum',
+  'min',
+  'max',
+  'abs',
+  'round',
+  'list',
+  'dict',
+  'sorted',
+]);
 
-function renderHighlightedLine(line: string, lineIdx: number, dark: boolean) {
+const PY_TOKEN_REGEX =
+  /("(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|\b\d+(?:\.\d+)?\b|\.[a-zA-Z_]\w*|\b[a-zA-Z_]\w*\b|[=<>!+\-*/%]+|[:(),\[\]{}]+|\s+|.)/g;
+
+export function renderHighlightedLine(
+  line: string,
+  lineIdx: number,
+  dark: boolean,
+  isErrorLine = false,
+  isPython = true,
+) {
   const commentIdx = (() => {
     let quote: string | null = null;
     for (let i = 0; i < line.length; i++) {
@@ -339,7 +371,8 @@ function renderHighlightedLine(line: string, lineIdx: number, dark: boolean) {
         if (ch === quote && line[i - 1] !== '\\') quote = null;
       } else {
         if (ch === '"' || ch === "'") quote = ch;
-        else if (ch === '#') return i;
+        else if (isPython && ch === '#') return i;
+        else if (!isPython && ch === '/' && line[i + 1] === '/') return i;
       }
     }
     return -1;
@@ -348,21 +381,30 @@ function renderHighlightedLine(line: string, lineIdx: number, dark: boolean) {
   const codePart = commentIdx >= 0 ? line.slice(0, commentIdx) : line;
   const commentPart = commentIdx >= 0 ? line.slice(commentIdx) : '';
 
-  const tokens = codePart.match(/("[^"]*"|'[^']*'|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_]\w*\b|[=<>!+\-*/:(),]+|\s+)/g) ?? [codePart];
+  const tokens = codePart.match(PY_TOKEN_REGEX) ?? [];
 
   return (
-    <div key={lineIdx} className="leading-[23px] whitespace-pre">
+    <div
+      key={lineIdx}
+      className={`leading-[23px] whitespace-pre min-h-[23px] ${
+        isErrorLine
+          ? dark
+            ? 'bg-[#7A3015]/35 -mx-3.5 px-3.5'
+            : 'bg-[#FFF1E8] -mx-3.5 px-3.5'
+          : ''
+      }`}
+    >
       {tokens.map((tok, i) => {
         if (tok.startsWith('"') || tok.startsWith("'")) {
           return (
-            <span key={i} className={dark ? 'text-[#86E3B7]' : 'text-[#176642] font-medium'}>
+            <span key={i} className={dark ? 'text-[#86E3B7]' : 'text-[#176642]'}>
               {tok}
             </span>
           );
         }
         if (PY_KEYWORDS.has(tok)) {
           return (
-            <span key={i} className={dark ? 'text-[#97C4FF] font-medium' : 'text-[#1D49C4] font-medium'}>
+            <span key={i} className={dark ? 'text-[#97C4FF]' : 'text-[#1D49C4]'}>
               {tok}
             </span>
           );
@@ -374,9 +416,30 @@ function renderHighlightedLine(line: string, lineIdx: number, dark: boolean) {
             </span>
           );
         }
-        if (/^\d/.test(tok) || /^[=<>!+\-*/]+$/.test(tok)) {
+        if (tok.startsWith('.') && tok.length > 1) {
           return (
-            <span key={i} className={dark ? 'text-[#FFB191]' : 'text-[#9E3F1A]'}>
+            <span key={i} className={dark ? 'text-[#7CD4F8]' : 'text-[#0E6A8F]'}>
+              {tok}
+            </span>
+          );
+        }
+        if (/^\d/.test(tok)) {
+          return (
+            <span key={i} className={dark ? 'text-[#FFB191]' : 'text-[#B54708]'}>
+              {tok}
+            </span>
+          );
+        }
+        if (/^[=<>!+\-*/%]+$/.test(tok)) {
+          return (
+            <span key={i} className={dark ? 'text-[#FFD18A]' : 'text-[#9E3F1A]'}>
+              {tok}
+            </span>
+          );
+        }
+        if (/^[:(),\[\]{}]+$/.test(tok)) {
+          return (
+            <span key={i} className={dark ? 'text-[#B8C4D4]' : 'text-[#6B6259]'}>
               {tok}
             </span>
           );
@@ -392,6 +455,7 @@ function renderHighlightedLine(line: string, lineIdx: number, dark: boolean) {
           {commentPart}
         </span>
       )}
+      {tokens.length === 0 && !commentPart ? '\u200b' : null}
     </div>
   );
 }

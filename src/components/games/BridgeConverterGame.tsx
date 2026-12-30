@@ -2,79 +2,12 @@ import React, { useState } from 'react';
 import { ArrowDown, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { ProgressPill } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
-
-type Gate = 'raw' | 'int' | 'str';
-
-interface PipeRound {
-  title: string;
-  prompt: string;
-  rawInput: string;
-  secondInput?: string;
-  machineLabel: string;
-  targetOutput: string;
-  expectedGate1: Gate;
-  expectedGate2?: Gate;
-  simulate: (g1: Gate, g2?: Gate) => { out: string; ok: boolean; err?: boolean };
-  explanation: string;
-}
-
-const ROUNDS: PipeRound[] = [
-  {
-    title: 'Round 1 · Double the input',
-    prompt: 'input() always delivers text. Add the right gate so the machine outputs 14.',
-    rawInput: '"7"',
-    machineLabel: 'x * 2',
-    targetOutput: '14',
-    expectedGate1: 'int',
-    simulate: (g1) => {
-      if (g1 === 'int') return { out: '14', ok: true };
-      return { out: '"77" (repeated text!)', ok: false };
-    },
-    explanation: 'Without int(), multiplying text "7" by 2 repeats it into "77".',
-  },
-  {
-    title: 'Round 2 · Add two user numbers',
-    prompt: 'Both inputs arrive as strings. Wire both gates so the adder outputs 11.',
-    rawInput: '"5"',
-    secondInput: '"6"',
-    machineLabel: 'a + b',
-    targetOutput: '11',
-    expectedGate1: 'int',
-    expectedGate2: 'int',
-    simulate: (g1, g2) => {
-      if (g1 === 'int' && g2 === 'int') return { out: '11', ok: true };
-      if (g1 !== g2) return { out: 'TypeError: cannot add str and int!', ok: false, err: true };
-      return { out: '"56" (glued text!)', ok: false };
-    },
-    explanation: 'Both sides of + must be int to do numeric addition instead of joining strings.',
-  },
-  {
-    title: 'Round 3 · Build a friendly badge',
-    prompt: 'Join a text label with a score number 9. Pick the gate that prevents TypeError.',
-    rawInput: '9',
-    machineLabel: '"Pts: " + s',
-    targetOutput: '"Pts: 9"',
-    expectedGate1: 'str',
-    simulate: (g1) => {
-      if (g1 === 'str') return { out: '"Pts: 9"', ok: true };
-      return { out: 'TypeError: can only concatenate str!', ok: false, err: true };
-    },
-    explanation: 'Use str() when joining a number onto a text string with +.',
-  },
-  {
-    title: 'Round 4 · Keep the name clean',
-    prompt: 'A player types their name. Which gate leaves it as text with no crash?',
-    rawInput: '"Ada"',
-    machineLabel: '"Hi, " + name',
-    targetOutput: '"Hi, Ada"',
-    expectedGate1: 'raw',
-    simulate: (g1) => {
-      if (g1 === 'int') return { out: 'ValueError: cannot convert "Ada" to int!', ok: false, err: true };
-      return { out: '"Hi, Ada"', ok: true };
-    },
-    explanation: 'input() already returns text — wrapping a name in int() crashes with ValueError.',
-  },
-];
+import {
+  BRIDGE_ROUNDS,
+  type BridgeGate as Gate,
+  loadGameProgress,
+  saveGameProgress,
+} from './gameEngine.ts';
 
 const GATE_OPTIONS: { id: Gate; label: string }[] = [
   { id: 'raw', label: 'Keep as-is' },
@@ -83,38 +16,45 @@ const GATE_OPTIONS: { id: Gate; label: string }[] = [
 ];
 
 export const BridgeConverterGame: React.FC<GameComponentProps> = ({ onComplete, onSound }) => {
-  const [roundIdx, setRoundIdx] = useState(0);
+  const saved = loadGameProgress<{ roundIdx: number; attempts: number; mistakes: number }>('bridge-converter');
+  const [roundIdx, setRoundIdx] = useState(saved && saved.roundIdx < BRIDGE_ROUNDS.length ? saved.roundIdx : 0);
   const [gate1, setGate1] = useState<Gate>('raw');
   const [gate2, setGate2] = useState<Gate>('raw');
   const [solved, setSolved] = useState(false);
   const [checked, setChecked] = useState(false);
-  const [attempts, setAttempts] = useState(0);
-  const [mistakes, setMistakes] = useState(0);
+  const [attempts, setAttempts] = useState(saved?.attempts ?? 0);
+  const [mistakes, setMistakes] = useState(saved?.mistakes ?? 0);
 
-  const round = ROUNDS[roundIdx];
+  const round = BRIDGE_ROUNDS[roundIdx];
   const sim = round.simulate(gate1, gate2);
 
   const handleTest = () => {
-    setAttempts((a) => a + 1);
+    const nextAttempts = attempts + 1;
+    setAttempts(nextAttempts);
     setChecked(true);
     const gateMatches =
-      gate1 === round.expectedGate1 &&
-      (!round.expectedGate2 || gate2 === round.expectedGate2);
+      round.acceptedGate1.includes(gate1) &&
+      (!round.acceptedGate2 || round.acceptedGate2.includes(gate2));
     if (sim.ok && gateMatches) {
       setSolved(true);
       onSound?.('pass');
+      saveGameProgress('bridge-converter', { roundIdx, attempts: nextAttempts, mistakes });
     } else {
-      setMistakes((m) => m + 1);
+      const nextMistakes = mistakes + 1;
+      setMistakes(nextMistakes);
       onSound?.('miss');
+      saveGameProgress('bridge-converter', { roundIdx, attempts: nextAttempts, mistakes: nextMistakes });
     }
   };
 
   const handleNext = () => {
-    if (roundIdx + 1 >= ROUNDS.length) {
+    if (roundIdx + 1 >= BRIDGE_ROUNDS.length) {
       onComplete({ attempts, firstTry: mistakes === 0, mistakes });
       return;
     }
-    setRoundIdx((i) => i + 1);
+    const nextIdx = roundIdx + 1;
+    setRoundIdx(nextIdx);
+    saveGameProgress('bridge-converter', { roundIdx: nextIdx, attempts, mistakes });
     setGate1('raw');
     setGate2('raw');
     setSolved(false);
@@ -132,11 +72,11 @@ export const BridgeConverterGame: React.FC<GameComponentProps> = ({ onComplete, 
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-extrabold text-[#9E3F1A] uppercase tracking-wide">{round.title}</span>
         <span className="text-xs font-bold text-[#766D64] tabular-nums">
-          {roundIdx + 1} / {ROUNDS.length}
+          {roundIdx + 1} / {BRIDGE_ROUNDS.length}
         </span>
       </div>
       <ProgressPill
-        percent={Math.round(((roundIdx + (solved ? 1 : 0)) / ROUNDS.length) * 100)}
+        percent={Math.round(((roundIdx + (solved ? 1 : 0)) / BRIDGE_ROUNDS.length) * 100)}
         tone="peach"
         label="Bridge Converter progress"
         size="sm"
@@ -246,7 +186,7 @@ export const BridgeConverterGame: React.FC<GameComponentProps> = ({ onComplete, 
             onClick={handleNext}
             className="cantoon-btn-mint inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm whitespace-nowrap min-h-[44px] shrink-0"
           >
-            <span>{roundIdx + 1 >= ROUNDS.length ? 'Finish game' : 'Next pipe'}</span>
+            <span>{roundIdx + 1 >= BRIDGE_ROUNDS.length ? 'Finish game' : 'Next pipe'}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>

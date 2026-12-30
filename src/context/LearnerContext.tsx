@@ -114,6 +114,7 @@ interface LearnerContextValue {
     xpBase?: number;
     eventId?: string;
     minutesDelta?: number;
+    fromGame?: boolean;
   }) => ConceptProgressRecord;
   recordEvent: (
     eventType: LearningEventRecord['eventType'],
@@ -427,6 +428,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       xpBase?: number;
       eventId?: string;
       minutesDelta?: number;
+      fromGame?: boolean;
     }): ConceptProgressRecord => {
       let updatedConcept = getOrInitConcept(snapshot.concepts, opts.conceptId);
       setSnapshot((prev) => {
@@ -435,6 +437,7 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           mode: opts.mode,
           passed: opts.passed,
           hintMultiplier: opts.hintMultiplier,
+          fromGame: opts.fromGame,
         });
         updatedConcept = nextConcept;
 

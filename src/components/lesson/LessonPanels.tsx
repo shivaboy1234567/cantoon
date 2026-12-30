@@ -131,11 +131,11 @@ export const OutputPanel: React.FC<{
         </span>
         <span className="text-xs font-semibold text-[#9AA5B4]">
           {isRunning
-            ? 'Checking…'
+            ? 'Running…'
             : result
               ? result.mode === 'preview'
-                ? 'Preview Mode check'
-                : 'Sandboxed Python'
+                ? 'Preview Mode fallback'
+                : result.runtimeLabel ?? 'Live sandbox'
               : 'Ready'}
         </span>
       </div>
@@ -381,7 +381,7 @@ export const FeedbackPanel: React.FC<{
         <div className="flex-1">
           <h3 className="font-display text-base font-semibold text-[#2B2623]">Runner paused</h3>
           <p className="mt-1 text-sm font-semibold">
-            Our runner took too long — this never counts as a mistake on your side.
+            {result.message || 'Our runner took too long — this never counts as a mistake on your side.'}
           </p>
           {onRetry && (
             <button

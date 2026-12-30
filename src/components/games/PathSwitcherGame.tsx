@@ -21,7 +21,7 @@ interface SwitchRound {
 
 const ROUNDS: SwitchRound[] = [
   {
-    title: 'Round 1 · Weather jacket rule',
+    title: 'Round 1 · Weather check',
     inputBadge: 'temp = 12',
     code: 'temp = 12\nif temp >= 20:\n    print("T-shirt")\nelse:\n    print("Jacket")',
     branches: [
@@ -33,7 +33,7 @@ const ROUNDS: SwitchRound[] = [
     explanation: '12 >= 20 is False, so Python skips the if track and takes else → "Jacket".',
   },
   {
-    title: 'Round 2 · First match wins in elif',
+    title: 'Round 2 · Medal check',
     inputBadge: 'score = 84',
     code: 'score = 84\nif score >= 90:\n    print("Gold")\nelif score >= 75:\n    print("Silver")\nelse:\n    print("Bronze")',
     branches: [
@@ -49,7 +49,7 @@ const ROUNDS: SwitchRound[] = [
     explanation: '84 >= 90 is False, then 84 >= 75 is True — Python stops right there and prints "Silver".',
   },
   {
-    title: 'Round 3 · Tricky boundary ==',
+    title: 'Round 3 · Guess check',
     inputBadge: 'guess = 7',
     code: 'secret = 7\nguess = 7\nif guess < secret:\n    print("higher")\nelif guess > secret:\n    print("lower")\nelse:\n    print("correct")',
     branches: [
@@ -65,7 +65,7 @@ const ROUNDS: SwitchRound[] = [
     explanation: 'Neither < nor > is True when guess equals secret, so it rolls into else → "correct".',
   },
   {
-    title: 'Round 4 · Order matters!',
+    title: 'Round 4 · Branch check',
     inputBadge: 'n = 15',
     code: 'n = 15\nif n > 5:\n    print("A")\nelif n > 10:\n    print("B")\nelse:\n    print("C")',
     branches: [

@@ -114,9 +114,13 @@ export const IndexTrainGame: React.FC<GameComponentProps> = ({ onComplete, onSou
                   }`}
                 >
                   <div className="font-mono text-sm font-bold">{car}</div>
-                  <div className="mt-1 text-[11px] font-bold text-[#766D64] tabular-nums">
-                    [{idx}] · [{idx - round.cars.length}]
-                  </div>
+                  {feedback === 'right' ? (
+                    <div className="mt-1 text-[11px] font-bold text-[#766D64] tabular-nums">
+                      [{idx}] · [{idx - round.cars.length}]
+                    </div>
+                  ) : (
+                    <div className="mt-1 text-[11px] font-bold text-[#9A8F82]">car ?</div>
+                  )}
                 </button>
                 {idx < round.cars.length - 1 && (
                   <span className="h-[3px] w-3 rounded-full bg-[#CFC1AD] shrink-0" aria-hidden="true" />

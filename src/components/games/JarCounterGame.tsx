@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Package } from 'lucide-react';
 import { ProgressPill, ReadOnlyCodeBlock } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 interface JarRound {
   title: string;
@@ -59,6 +60,7 @@ export const JarCounterGame: React.FC<GameComponentProps> = ({ onComplete, onSou
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const shuffledOptions = shuffleWithSeed(round.options, `jar-${roundIdx}`);
 
   const handlePick = (id: string) => {
     if (feedback === 'right') return;
@@ -108,7 +110,7 @@ export const JarCounterGame: React.FC<GameComponentProps> = ({ onComplete, onSou
       </div>
 
       <div className="grid grid-cols-1 gap-2.5">
-        {round.options.map((opt) => {
+        {shuffledOptions.map((opt) => {
           const isPicked = picked === opt.id;
           const isRight = feedback === 'right' && opt.id === round.correctId;
           const isWrong = feedback === 'wrong' && isPicked;

@@ -6,6 +6,11 @@ import { z } from 'zod';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { loadLearnerSnapshot, syncLearnerSnapshot, resetLearnerProgress } from './src/db/cantoon.ts';
 import type { LearnerStateSnapshot } from './src/types/cantoon.ts';
+import {
+  checkExecutionRateLimit,
+  detectAvailableRuntimes,
+  executeCodeInSandbox,
+} from './server/codeRunner.ts';
 
 dotenv.config();
 
@@ -135,6 +140,66 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+const executeSchema = z.object({
+  language: z.enum(['python', 'javascript', 'c', 'cpp', 'java', 'go', 'rust']),
+  code: z.string().max(20_000),
+  stdin: z.string().max(4_000).optional(),
+  tests: z
+    .array(
+      z.object({
+        id: z.string().max(80),
+        label: z.string().max(160),
+        input: z.string().max(4_000).optional(),
+        expected: z.string().max(4_000),
+        hidden: z.boolean().optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+});
+
+app.get('/api/runtimes', async (_req, res) => {
+  try {
+    const runtimes = await detectAvailableRuntimes();
+    res.json({ runtimes });
+  } catch (error) {
+    console.error('GET /api/runtimes failed:', error);
+    res.status(500).json({ error: 'Could not detect available language runtimes.' });
+  }
+});
+
+app.post('/api/execute', async (req, res) => {
+  const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+  if (!checkExecutionRateLimit(clientIp)) {
+    res.status(429).json({
+      kind: 'system-error',
+      mode: 'sandbox',
+      message: 'Too many code runs in a minute. Wait a few seconds and try again.',
+    });
+    return;
+  }
+  const parsed = executeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      kind: 'system-error',
+      mode: 'sandbox',
+      message: 'Invalid execution request payload.',
+    });
+    return;
+  }
+  try {
+    const result = await executeCodeInSandbox(parsed.data);
+    res.json(result);
+  } catch (error) {
+    console.error('POST /api/execute failed:', error);
+    res.status(500).json({
+      kind: 'system-error',
+      mode: 'sandbox',
+      message: 'The code runner hit an unexpected error. Please try again.',
+    });
+  }
+});
+
 app.get('/api/learner/state', requireAuth, async (req: AuthRequest, res) => {
   try {
     const uid = req.user!.uid;
@@ -177,7 +242,27 @@ app.post('/api/learner/reset', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-const PORT = Number(process.env['PORT'] ?? 3000);
+function resolvePort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const cliPort = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isInteger(cliPort) && cliPort > 0 && cliPort < 65536) {
+      return cliPort;
+    }
+  }
+  const envPort = process.env['PORT'];
+  const nginxPort = process.env['NGINX_PORT'];
+  if (envPort && envPort !== nginxPort) {
+    const parsed = Number(envPort);
+    if (Number.isInteger(parsed) && parsed > 0 && parsed < 65536) {
+      return parsed;
+    }
+  }
+  const fallback = Number(process.env['DEFAULT_APP_PORT'] ?? 3000);
+  return Number.isInteger(fallback) && fallback > 0 && fallback < 65536 ? fallback : 3000;
+}
+
+const PORT = resolvePort();
 
 async function startServer() {
   if (process.env['NODE_ENV'] !== 'production') {

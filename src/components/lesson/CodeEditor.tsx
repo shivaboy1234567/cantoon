@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { RotateCcw, Play } from 'lucide-react';
-import { ExecutionModeBanner } from '../shared/Primitives.tsx';
+import { ExecutionModeBanner, renderHighlightedLine } from '../shared/Primitives.tsx';
 
 interface CodeEditorProps {
   filename?: string;
@@ -17,6 +17,7 @@ interface CodeEditorProps {
   showMobileToolbar?: boolean;
   runLabel?: string;
   mode?: 'preview' | 'sandbox';
+  runtimeLabel?: string;
   describedById?: string;
 }
 
@@ -36,12 +37,22 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   isRunning = false,
   showMobileToolbar = true,
   runLabel = 'Run & Check',
-  mode = 'preview',
+  mode = 'sandbox',
+  runtimeLabel,
   describedById,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const highlightRef = useRef<HTMLDivElement | null>(null);
   const lines = value.split('\n');
   const lineCount = Math.max(lines.length, 5);
+
+  const syncScroll = () => {
+    const ta = textareaRef.current;
+    const hi = highlightRef.current;
+    if (!ta || !hi) return;
+    hi.scrollTop = ta.scrollTop;
+    hi.scrollLeft = ta.scrollLeft;
+  };
 
   const insertAtCursor = (snippet: string) => {
     const el = textareaRef.current;
@@ -80,7 +91,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         <span className="font-mono text-xs font-semibold text-[#5C554E] whitespace-nowrap truncate">
           {filename}
         </span>
-        <ExecutionModeBanner mode={mode} />
+        <ExecutionModeBanner mode={mode} runtimeLabel={runtimeLabel} />
       </div>
 
       {/* Crisp, highly readable editor body */}
@@ -117,23 +128,45 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             })}
           </div>
         )}
-        <textarea
-          ref={textareaRef}
-          aria-label={`Code editor for ${filename}`}
-          aria-describedby={describedById}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          rows={lineCount}
-          className={`flex-1 w-full min-w-0 p-3.5 font-mono resize-y border-0 bg-transparent focus:outline-none leading-[23px] ${
-            darkWell ? 'text-[#E9EEF5] caret-[#97C4FF]' : 'text-[#2B2623] caret-[#2558E5]'
-          }`}
-          style={{ fontSize: `${Math.max(13, fontSize)}px` }}
-        />
+        <div className="relative flex-1 min-w-0 overflow-hidden">
+          <div
+            ref={highlightRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 p-3.5 font-mono overflow-hidden"
+            style={{ fontSize: `${Math.max(13, fontSize)}px`, lineHeight: '23px' }}
+          >
+            {lines.map((line, idx) =>
+              renderHighlightedLine(
+                line,
+                idx,
+                darkWell,
+                errorLine === idx + 1,
+                filename.toLowerCase().endsWith('.py'),
+              ),
+            )}
+          </div>
+          <textarea
+            ref={textareaRef}
+            aria-label={`Code editor for ${filename}`}
+            aria-describedby={describedById}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            wrap="off"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onScroll={syncScroll}
+            onKeyDown={handleKeyDown}
+            rows={lineCount}
+            className={`relative z-10 w-full h-full min-w-0 p-3.5 font-mono resize-y border-0 bg-transparent text-transparent whitespace-pre overflow-x-auto focus:outline-none leading-[23px] ${
+              darkWell
+                ? 'caret-[#97C4FF] selection:bg-[#97C4FF]/30'
+                : 'caret-[#2558E5] selection:bg-[#9ED0F7]/45'
+            }`}
+            style={{ fontSize: `${Math.max(13, fontSize)}px` }}
+          />
+        </div>
       </div>
 
       {/* Mobile quick-keys row */}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { ProgressPill } from '../shared/Primitives.tsx';
 import type { GameComponentProps } from './LabelShelfGame.tsx';
+import { shuffleWithSeed } from './gameEngine.ts';
 
 type CmpOp = '<' | '>' | '==' | '!=' | '<=' | '>=';
 
@@ -82,8 +83,16 @@ export const BalanceScaleGame: React.FC<GameComponentProps> = ({ onComplete, onS
   const [mistakes, setMistakes] = useState(0);
 
   const round = ROUNDS[roundIdx];
+  const ops = shuffleWithSeed(round.allowedOps, `scale-${roundIdx}`);
+  // Keep the beam level until the player picks an operator so it never leaks the answer.
   const tiltDeg =
-    round.leftVal > round.rightVal ? -7 : round.leftVal < round.rightVal ? 7 : 0;
+    selectedOp === null
+      ? 0
+      : round.leftVal > round.rightVal
+        ? -7
+        : round.leftVal < round.rightVal
+          ? 7
+          : 0;
 
   const pickOp = (op: CmpOp) => {
     if (status === 'right') return;
@@ -189,7 +198,7 @@ export const BalanceScaleGame: React.FC<GameComponentProps> = ({ onComplete, onS
 
       {/* Operator Picker */}
       <div className="grid grid-cols-4 gap-3">
-        {round.allowedOps.map((op) => {
+        {ops.map((op) => {
           const isWrong = status === 'wrong' && selectedOp === op;
           const isRight = status === 'right' && selectedOp === op;
           return (
