@@ -1110,7 +1110,7 @@ export const previewExecutionAdapter: ExecutionAdapter = {
       let passed = tc.caseInsensitive
         ? actualNorm.toLowerCase() === expectedNorm.toLowerCase()
         : actualNorm === expectedNorm;
-      let failureActual = actualNorm || '(no output)';
+      let failureActual = actualNorm;
 
       if (passed && tc.checkVar) {
         if (!outcome.vars.has(tc.checkVar.name)) {

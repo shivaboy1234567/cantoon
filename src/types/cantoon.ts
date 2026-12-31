@@ -312,6 +312,21 @@ export interface DailyMinutesRecord {
   goalMinutesSnapshot: number;
 }
 
+export interface JourneyState {
+  lastActiveAt: string;
+  visitedTabs: {
+    home?: string;
+    learn?: string;
+    practice?: string;
+    projects?: string;
+    profile?: string;
+  };
+  completedTours: string[];
+  dismissedTours: string[];
+  tourVersion: number;
+  lastActivitySummary?: string | null;
+}
+
 export interface LearnerStateSnapshot {
   preferences: LearnerPreferences;
   concepts: Record<string, ConceptProgressRecord>;
@@ -321,6 +336,7 @@ export interface LearnerStateSnapshot {
   projects: Record<string, ProjectMilestoneRecord>; // key: `${projectId}:${milestoneId}`
   events: LearningEventRecord[];
   unitSkips: Record<string, UnitSkipRecord>;
+  journey?: JourneyState;
 }
 
 export interface BadgeStatus {

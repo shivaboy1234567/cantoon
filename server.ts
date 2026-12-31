@@ -134,6 +134,25 @@ const snapshotSchema = z.object({
       attemptedAt: z.string(),
     }),
   ),
+  journey: z
+    .object({
+      lastActiveAt: z.string().max(40),
+      visitedTabs: z
+        .object({
+          home: z.string().max(40).optional(),
+          learn: z.string().max(40).optional(),
+          practice: z.string().max(40).optional(),
+          projects: z.string().max(40).optional(),
+          profile: z.string().max(40).optional(),
+        })
+        .optional()
+        .default({}),
+      completedTours: z.array(z.string().max(40)).max(20),
+      dismissedTours: z.array(z.string().max(40)).max(20),
+      tourVersion: z.number().int().min(0).max(100),
+      lastActivitySummary: z.string().max(160).nullable().optional(),
+    })
+    .optional(),
 });
 
 app.get('/api/health', (_req, res) => {

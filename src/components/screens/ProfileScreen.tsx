@@ -164,7 +164,7 @@ export const ProfileScreen: React.FC = () => {
       )}
 
       {/* Concept Skill Map */}
-      <section className="space-y-5">
+      <section data-tour="profile-skill-map" className="space-y-5">
         <div>
           <h2 className="font-display text-xl font-semibold text-[#2B2623]">Concept skill map</h2>
           <p className="text-xs font-semibold text-[#766D64]">
@@ -241,7 +241,7 @@ export const ProfileScreen: React.FC = () => {
       </section>
 
       {/* Verified Badges */}
-      <section className="space-y-3">
+      <section data-tour="profile-badges" className="space-y-3">
         <h2 className="font-display text-xl font-semibold text-[#2B2623]">Verified milestones & badges</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {badges.map((b) => (
@@ -281,7 +281,7 @@ export const ProfileScreen: React.FC = () => {
       </section>
 
       {/* Preferences Panel */}
-      <section className="space-y-3">
+      <section data-tour="profile-preferences" className="space-y-3">
         <h2 className="font-display text-xl font-semibold text-[#2B2623]">Preferences</h2>
         <div className="cantoon-card divide-y-[1.5px] divide-[#F1E9DC]">
           <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

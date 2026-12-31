@@ -64,6 +64,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
         </div>
 
         <div
+          data-tour="learn-switcher"
           className="inline-flex items-center p-1 rounded-[16px] bg-[#F4EDE0] border-[1.5px] border-[#EAE1D3] self-start gap-1"
           role="tablist"
           aria-label="Learn view"
@@ -114,6 +115,7 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
               <section key={unit.id} className="space-y-7">
                 {/* Warm Pastel Unit Banner */}
                 <div
+                  data-tour={uIdx === 0 ? 'learn-unit-path' : undefined}
                   className={`rounded-[26px] border-[1.5px] border-b-[4px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${bannerClass}`}
                 >
                   <div className="space-y-1.5 min-w-0">
@@ -348,7 +350,10 @@ export const LearnScreen: React.FC<{ initialSubTab?: 'path' | 'explore' }> = ({
                     0,
                   );
                   return (
-                    <div className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]">
+                    <div
+                      data-tour={uIdx === 0 ? 'learn-mini-games' : undefined}
+                      className="pt-4 space-y-3 border-t-[1.5px] border-dashed border-[#DDD0BD]"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">

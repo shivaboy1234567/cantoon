@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase.ts';
 import { createEmptySnapshot } from '../engine/mastery.ts';
+import { normalizeJourneyState } from '../engine/trailGuide.ts';
 import type {
   ConceptProgressRecord,
   DailyMinutesRecord,
@@ -151,6 +152,7 @@ export async function loadLearnerFromFirestore(uid: string): Promise<LoadedFires
     projects: {},
     events: [],
     unitSkips: {},
+    journey: p.journey ? normalizeJourneyState(p.journey as LearnerStateSnapshot['journey']) : empty.journey,
   };
 
   const createdAtMap: Record<string, unknown> = {
@@ -294,10 +296,23 @@ function jsonEq(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function sanitizeJourneyPayload(journey: LearnerStateSnapshot['journey']) {
+  const j = normalizeJourneyState(journey);
+  return {
+    lastActiveAt: clampStr(j.lastActiveAt, 40, new Date().toISOString()),
+    visitedTabs: j.visitedTabs,
+    completedTours: j.completedTours.slice(0, 20),
+    dismissedTours: j.dismissedTours.slice(0, 20),
+    tourVersion: clampInt(j.tourVersion, 0, 100, 1),
+    lastActivitySummary: clampOptionalStr(j.lastActivitySummary ?? null, 160),
+  };
+}
+
 function buildProfileWritePayload(
   safeUid: string,
   displayName: string,
   prefs: LearnerStateSnapshot['preferences'],
+  journey?: LearnerStateSnapshot['journey'],
   existingCreatedAt?: unknown,
 ): Record<string, unknown> {
   const base: Record<string, unknown> = {
@@ -321,6 +336,7 @@ function buildProfileWritePayload(
     editorDarkWell: Boolean(prefs.editorDarkWell),
     reduceMotion: Boolean(prefs.reduceMotion),
     soundEnabled: Boolean(prefs.soundEnabled),
+    journey: sanitizeJourneyPayload(journey),
     updatedAt: serverTimestamp(),
   };
   if (existingCreatedAt !== undefined) {
@@ -348,13 +364,14 @@ export async function syncLearnerToFirestore(opts: {
 
   // 1. Ensure parent /users/{uid} exists BEFORE writing any subcollection docs (Master Gate).
   const profileExistsInDb = opts.createdAtMap[profilePath] !== undefined;
-  const prefsChanged = !prev || !jsonEq(prev.preferences, next.preferences);
+  const prefsChanged =
+    !prev || !jsonEq(prev.preferences, next.preferences) || !jsonEq(prev.journey, next.journey);
 
   if (!profileExistsInDb) {
     try {
       await setDoc(
         doc(db, 'users', safeUid),
-        buildProfileWritePayload(safeUid, opts.displayName, next.preferences),
+        buildProfileWritePayload(safeUid, opts.displayName, next.preferences, next.journey),
       );
       const refreshed = await getDoc(doc(db, 'users', safeUid));
       if (refreshed.exists()) {
@@ -384,12 +401,13 @@ export async function syncLearnerToFirestore(opts: {
       safeUid,
       opts.displayName,
       next.preferences,
+      next.journey,
       opts.createdAtMap[profilePath],
     );
     delete updateData.ownerId;
     delete updateData.createdAt;
     try {
-      await updateDoc(doc(db, 'users', safeUid), updateData as Record<string, FieldValue | string | number | boolean | null>);
+      await updateDoc(doc(db, 'users', safeUid), updateData as Record<string, FieldValue | string | number | boolean | null | Record<string, unknown>>);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, profilePath);
     }

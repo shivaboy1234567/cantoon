@@ -25,6 +25,7 @@ import type {
   LearnerStateSnapshot,
   LearningEventRecord,
   MasteryState,
+  NavTab,
 } from '../types/cantoon.ts';
 import {
   applyExerciseOutcome,
@@ -37,7 +38,15 @@ import {
   todayIsoDate,
   updateDailyGoal,
 } from '../engine/mastery.ts';
-import { CONCEPTS } from '../data/curriculum.ts';
+import {
+  TOUR_VERSION,
+  computeNextMove,
+  formatLastActivityLabel,
+  isReturningAfterBreak,
+  normalizeJourneyState,
+  type NextMoveRecommendation,
+} from '../engine/trailGuide.ts';
+import { CONCEPTS, LESSONS, getProjectById } from '../data/curriculum.ts';
 
 const STORAGE_KEY = 'cantoon_v02_state';
 
@@ -61,6 +70,7 @@ function loadLocalSnapshot(): LearnerStateSnapshot {
       projects: parsed.projects ?? {},
       events: parsed.events ?? [],
       unitSkips: parsed.unitSkips ?? {},
+      journey: normalizeJourneyState(parsed.journey),
     };
   } catch {
     return createEmptySnapshot();
@@ -136,6 +146,19 @@ interface LearnerContextValue {
   exportHistoryJson: () => string;
   showSavePromptBanner: boolean;
   dismissSavePromptBanner: () => void;
+  nextMove: NextMoveRecommendation;
+  returningAfterBreak: boolean;
+  lastActivityLabel: string;
+  dismissWelcomeBack: () => void;
+  activeTourId: NavTab | null;
+  startTour: (tourId: NavTab) => void;
+  closeTour: () => void;
+  completeTour: (tourId: NavTab) => void;
+  dismissTour: (tourId: NavTab) => void;
+  markTabVisited: (tab: NavTab) => void;
+  tourProjectViewRequest: { mode: 'overview' | 'open'; projectId?: string; milestoneId?: string; seq: number } | null;
+  requestTourProjectView: (mode: 'overview' | 'open', projectId?: string, milestoneId?: string) => void;
+  clearTourProjectViewRequest: () => void;
 }
 
 const LearnerContext = createContext<LearnerContextValue | null>(null);
@@ -148,6 +171,24 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [syncStatus, setSyncStatus] = useState<'local' | 'saving' | 'synced' | 'error'>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [dismissedSavePrompt, setDismissedSavePrompt] = useState(false);
+  const [activeTourId, setActiveTourId] = useState<NavTab | null>(null);
+  const [tourProjectViewRequest, setTourProjectViewRequest] = useState<{
+    mode: 'overview' | 'open';
+    projectId?: string;
+    milestoneId?: string;
+    seq: number;
+  } | null>(null);
+  const [returningAfterBreak, setReturningAfterBreak] = useState<boolean>(() => {
+    const local = loadLocalSnapshot();
+    const hasHistory =
+      local.preferences.onboardingCompleted &&
+      (Object.keys(local.lessons).length > 0 ||
+        Object.keys(local.projects).length > 0 ||
+        Object.keys(local.concepts).length > 0 ||
+        Object.keys(local.journey?.visitedTabs ?? {}).length > 0);
+    return hasHistory && isReturningAfterBreak(local.journey?.lastActiveAt);
+  });
+  const capturedInitialBreakRef = useRef(false);
 
   const [route, setRoute] = useState<ActiveRoute>(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -165,6 +206,20 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const createdAtMapRef = useRef<Record<string, unknown>>({});
   const writtenXpIdsRef = useRef<Set<string>>(new Set());
   const writtenEventIdsRef = useRef<Set<string>>(new Set());
+
+  // Stamp current session's lastActiveAt once after initial break check
+  useEffect(() => {
+    if (capturedInitialBreakRef.current) return;
+    capturedInitialBreakRef.current = true;
+    const nowIso = new Date().toISOString();
+    setSnapshot((prev) => ({
+      ...prev,
+      journey: {
+        ...normalizeJourneyState(prev.journey, nowIso),
+        lastActiveAt: nowIso,
+      },
+    }));
+  }, []);
 
   // Persist locally immediately
   useEffect(() => {
@@ -492,6 +547,8 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const markLessonStep = useCallback(
     (lessonId: string, stepIndex: number, completed = false, minutesDelta = 0.5) => {
+      const lessonMeta = LESSONS.find((l) => l.id === lessonId);
+      const nowIso = new Date().toISOString();
       setSnapshot((prev) => {
         const existing = prev.lessons[lessonId] ?? {
           lessonId,
@@ -500,6 +557,9 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           completedAt: null,
         };
         const isDone = existing.completed || completed;
+        const summary = lessonMeta
+          ? `Lesson ${lessonMeta.order} · ${lessonMeta.title}`
+          : prev.journey?.lastActivitySummary ?? null;
         const nextSnap: LearnerStateSnapshot = {
           ...prev,
           lessons: {
@@ -508,8 +568,13 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
               lessonId,
               completed: isDone,
               currentStepIndex: Math.max(existing.currentStepIndex, stepIndex),
-              completedAt: completed && !existing.completedAt ? new Date().toISOString() : existing.completedAt,
+              completedAt: completed && !existing.completedAt ? nowIso : existing.completedAt,
             },
+          },
+          journey: {
+            ...normalizeJourneyState(prev.journey, nowIso),
+            lastActiveAt: nowIso,
+            lastActivitySummary: summary,
           },
         };
         return addMinutes(nextSnap, minutesDelta);
@@ -580,11 +645,20 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
               }
             : null;
 
+        const projectMeta = getProjectById(opts.projectId);
+        const nowIso = new Date().toISOString();
         const nextSnap: LearnerStateSnapshot = {
           ...prev,
           projects: { ...prev.projects, [key]: nextRecord },
           xpLedger: nextLedger,
           events: event ? [event, ...prev.events].slice(0, 150) : prev.events,
+          journey: {
+            ...normalizeJourneyState(prev.journey, nowIso),
+            lastActiveAt: nowIso,
+            lastActivitySummary: projectMeta
+              ? `${projectMeta.title} · ${opts.milestoneId.toUpperCase()}`
+              : prev.journey?.lastActivitySummary ?? null,
+          },
         };
         return addMinutes(nextSnap, opts.minutesDelta ?? 0);
       });
@@ -712,12 +786,93 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await logOut();
   }, []);
 
+  const markTabVisited = useCallback((tab: NavTab) => {
+    const nowIso = new Date().toISOString();
+    setSnapshot((prev) => {
+      const journey = normalizeJourneyState(prev.journey, nowIso);
+      if (journey.visitedTabs[tab]) return prev;
+      return {
+        ...prev,
+        journey: {
+          ...journey,
+          visitedTabs: { ...journey.visitedTabs, [tab]: nowIso },
+        },
+      };
+    });
+  }, []);
+
+  const completeTour = useCallback((tourId: NavTab) => {
+    const nowIso = new Date().toISOString();
+    setSnapshot((prev) => {
+      const journey = normalizeJourneyState(prev.journey, nowIso);
+      const completed = journey.completedTours.includes(tourId)
+        ? journey.completedTours
+        : [...journey.completedTours, tourId];
+      const dismissed = journey.dismissedTours.filter((t) => t !== tourId);
+      return {
+        ...prev,
+        journey: {
+          ...journey,
+          tourVersion: TOUR_VERSION,
+          completedTours: completed,
+          dismissedTours: dismissed,
+        },
+      };
+    });
+    setActiveTourId(null);
+  }, []);
+
+  const dismissTour = useCallback((tourId: NavTab) => {
+    const nowIso = new Date().toISOString();
+    setSnapshot((prev) => {
+      const journey = normalizeJourneyState(prev.journey, nowIso);
+      const dismissed = journey.dismissedTours.includes(tourId)
+        ? journey.dismissedTours
+        : [...journey.dismissedTours, tourId];
+      return {
+        ...prev,
+        journey: {
+          ...journey,
+          tourVersion: TOUR_VERSION,
+          dismissedTours: dismissed,
+        },
+      };
+    });
+    setActiveTourId(null);
+  }, []);
+
+  const startTour = useCallback((tourId: NavTab) => {
+    setActiveTourId(tourId);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setActiveTourId(null);
+  }, []);
+
+  const requestTourProjectView = useCallback(
+    (mode: 'overview' | 'open', projectId?: string, milestoneId?: string) => {
+      setTourProjectViewRequest((prev) => ({
+        mode,
+        projectId,
+        milestoneId,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
+    },
+    [],
+  );
+
+  const clearTourProjectViewRequest = useCallback(() => {
+    setTourProjectViewRequest(null);
+  }, []);
+
   const today = todayIsoDate();
   const todayMinutes = Math.round((snapshot.dailyMinutes[today]?.minutes ?? 0) * 10) / 10;
   const dueReviews = getDueReviewQueue(snapshot.concepts, today);
   const totalXp = snapshot.xpLedger.reduce((sum, entry) => sum + entry.amount, 0);
   const lesson1Done = Boolean(snapshot.lessons['py-u1-l1']?.completed);
   const showSavePromptBanner = !user && lesson1Done && !dismissedSavePrompt;
+  const nextMove = computeNextMove(snapshot, dueReviews.length);
+  const lastActivityLabel = formatLastActivityLabel(snapshot);
 
   return (
     <LearnerContext.Provider
@@ -754,6 +909,19 @@ export const LearnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         exportHistoryJson,
         showSavePromptBanner,
         dismissSavePromptBanner: () => setDismissedSavePrompt(true),
+        nextMove,
+        returningAfterBreak,
+        lastActivityLabel,
+        dismissWelcomeBack: () => setReturningAfterBreak(false),
+        activeTourId,
+        startTour,
+        closeTour,
+        completeTour,
+        dismissTour,
+        markTabVisited,
+        tourProjectViewRequest,
+        requestTourProjectView,
+        clearTourProjectViewRequest,
       }}
     >
       {children}

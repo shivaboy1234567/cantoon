@@ -272,20 +272,25 @@ export const FeedbackPanel: React.FC<{
     const act = result.actual ?? '';
     const isVarCheckFailure =
       act.startsWith('Variable "') || /^Expected [a-zA-Z_]\w* = /.test(act);
+    const isNoOutput =
+      !isVarCheckFailure &&
+      (act.length === 0 || act === '(no output)' || act === '(nothing printed)');
     const caseOnlyDiff =
       !isVarCheckFailure &&
+      !isNoOutput &&
       exp.length > 0 &&
       exp !== act &&
       exp.toLowerCase() === act.toLowerCase();
     const spaceOnlyDiff =
       !isVarCheckFailure &&
+      !isNoOutput &&
       exp.length > 0 &&
       !caseOnlyDiff &&
       exp !== act &&
       exp.replace(/\s+/g, '') === act.replace(/\s+/g, '');
 
     const firstDiffIdx = (() => {
-      if (isVarCheckFailure) return -1;
+      if (isVarCheckFailure || isNoOutput) return -1;
       const len = Math.max(exp.length, act.length);
       for (let i = 0; i < len; i++) {
         if ((exp[i] ?? '') !== (act[i] ?? '')) return i;
@@ -294,7 +299,10 @@ export const FeedbackPanel: React.FC<{
     })();
 
     const renderHighlightedActual = () => {
-      if (firstDiffIdx < 0 || act.length === 0) return act || '(nothing printed)';
+      if (isNoOutput) {
+        return <span className="italic text-[#766D64]">(nothing printed yet)</span>;
+      }
+      if (firstDiffIdx < 0) return act;
       return (
         <>
           {act.split('').map((ch, idx) => {
@@ -350,17 +358,25 @@ export const FeedbackPanel: React.FC<{
                 <span>
                   {isVarCheckFailure
                     ? 'Check your variable setup'
-                    : caseOnlyDiff
-                      ? 'So close! Check capitalization'
-                      : spaceOnlyDiff
-                        ? 'So close! Only spacing differs'
-                        : 'Almost there — compare the output'}
+                    : isNoOutput
+                      ? 'No output printed yet'
+                      : caseOnlyDiff
+                        ? 'So close! Check capitalization'
+                        : spaceOnlyDiff
+                          ? 'So close! Only spacing differs'
+                          : 'Almost there — compare the output'}
                 </span>
               </h3>
               {result.inputLabel && (
                 <p className="mt-0.5 text-xs font-bold">{result.inputLabel}</p>
               )}
             </div>
+
+            {isNoOutput && (
+              <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">
+                Your program ran without printing anything. Add a <code className="font-mono">print(...)</code> statement to show your answer.
+              </div>
+            )}
 
             {caseOnlyDiff && (
               <div className="rounded-[12px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] px-3 py-2 text-xs font-bold text-[#745000] leading-relaxed">

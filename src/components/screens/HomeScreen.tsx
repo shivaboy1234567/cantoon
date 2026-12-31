@@ -29,12 +29,24 @@ export const HomeScreen: React.FC = () => {
     signIn,
     showSavePromptBanner,
     dismissSavePromptBanner,
+    nextMove,
+    returningAfterBreak,
+    lastActivityLabel,
+    dismissWelcomeBack,
+    startTour,
   } = useLearner();
 
   const nextLesson =
     LESSONS.find((l) => !snapshot.lessons[l.id]?.completed) ?? LESSONS[LESSONS.length - 1];
   const completedCount = LESSONS.filter((l) => snapshot.lessons[l.id]?.completed).length;
-  const isBrandNew = completedCount === 0 && Object.keys(snapshot.concepts).length === 0;
+  const hasStartedAnyLesson = Object.values(snapshot.lessons).some(
+    (l) => l.completed || l.currentStepIndex > 0,
+  );
+  const isBrandNew =
+    !returningAfterBreak &&
+    !hasStartedAnyLesson &&
+    completedCount === 0 &&
+    Object.keys(snapshot.concepts).length === 0;
 
   const dailyGoal = snapshot.preferences.dailyGoalMinutes;
   const goalPct = Math.min(100, Math.round((todayMinutes / dailyGoal) * 100));
@@ -74,14 +86,22 @@ export const HomeScreen: React.FC = () => {
             />
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-[28px] sm:text-[32px] font-semibold tracking-[-0.01em] text-[#2B2623]">
-                {greetingName ? `${timeGreeting}, ${greetingName}` : isBrandNew ? 'Welcome to Cantoon' : timeGreeting}
+                {greetingName
+                  ? `${timeGreeting}, ${greetingName}`
+                  : returningAfterBreak
+                    ? 'Welcome back'
+                    : isBrandNew
+                      ? 'Welcome to Cantoon'
+                      : timeGreeting}
               </h1>
               <PipSpeechBubble direction="left" tone="sky" className="mt-1.5 inline-block max-w-full">
                 {goalMet
                   ? 'You reached today’s goal — rest here or try one more step whenever you like.'
-                  : isBrandNew
-                    ? 'Ready for your first 5-minute Python lesson?'
-                    : `Next up: ${nextUnitId === 'py-unit-2' ? 'Unit 2' : 'Unit 1'} · Lesson ${nextLesson.order}.`}
+                  : returningAfterBreak
+                    ? 'Everything is right where you left it. Jump in whenever you’re ready.'
+                    : isBrandNew
+                      ? 'Ready for your first 5-minute Python lesson?'
+                      : `Next up: ${nextMove.title}.`}
               </PipSpeechBubble>
             </div>
           </div>
@@ -139,45 +159,96 @@ export const HomeScreen: React.FC = () => {
             </div>
           )}
 
-          {/* Cozy Hero Continue Learning Card (Butter + Cream warmth, single clear CTA) */}
-          <section className="rounded-[28px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] border-b-[4px] border-b-[#DFBA4D] p-6 sm:p-8 space-y-5">
+          {/* Welcome Back panel after 48+ hour break (calm, zero guilt, no streak pressure) */}
+          {returningAfterBreak && (
+            <section
+              aria-label="Welcome back"
+              data-welcome-back="true"
+              className="rounded-[24px] bg-[#EAF9F1] border-[1.5px] border-[#8CD9B2] border-b-[4px] border-b-[#69C598] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-extrabold text-[#176642]">Welcome back</div>
+                <p className="text-sm font-bold text-[#2B2623]">
+                  Last time: <span className="font-semibold text-[#5C554E]">{lastActivityLabel}</span>
+                </p>
+                <p className="text-xs font-semibold text-[#3B5E4B]">
+                  Pick up gently right below — no lost progress, no pressure.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissWelcomeBack();
+                    startTour('home');
+                  }}
+                  className="text-xs font-bold text-[#165482] hover:underline pt-0.5 inline-block"
+                >
+                  Take a quick tour
+                </button>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissWelcomeBack();
+                    setRoute(nextMove.route);
+                  }}
+                  className="cantoon-btn-mint inline-flex items-center gap-1.5 px-4 py-2.5 text-xs whitespace-nowrap min-h-[42px]"
+                >
+                  <span>Take me there</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissWelcomeBack}
+                  aria-label="Dismiss welcome back message"
+                  className="p-2 rounded-[10px] text-[#176642] hover:bg-white/70"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Cozy Hero Next Move Card (Butter + Cream warmth, single clear recommendation) */}
+          <section
+            data-tour="home-next-move"
+            className="rounded-[28px] bg-[#FFF8DC] border-[1.5px] border-[#F2D377] border-b-[4px] border-b-[#DFBA4D] p-6 sm:p-8 space-y-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-white border border-[#F2D377] text-[#745000] text-xs font-bold">
-                {isBrandNew ? 'Recommended first step' : 'Continue learning'}
+                {nextMove.badge}
               </span>
               <span className="text-xs font-bold text-[#745000]/80 tabular-nums">
-                {nextUnitId === 'py-unit-2' ? 'Python Unit 2' : 'Python Unit 1'} · ~{nextLesson.estimatedMinutes} min
+                {nextMove.etaLabel}
               </span>
             </div>
 
             <div>
               <h2 className="font-display text-[26px] sm:text-[30px] font-semibold leading-tight text-[#2B2623]">
-                {isBrandNew ? `Lesson 1: ${nextLesson.title}` : nextLesson.title}
+                {nextMove.title}
               </h2>
               <p className="mt-2 text-[15px] font-semibold text-[#5C554E] leading-relaxed max-w-[54ch]">
-                {nextLesson.subtitle}
+                {nextMove.subtitle}
               </p>
             </div>
 
-            <div className="text-xs font-bold text-[#745000]/80">
-              {nextLesson.modes
-                .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
-                .join(' · ')}
-            </div>
+            {nextMove.metaLine && (
+              <div className="text-xs font-bold text-[#745000]/80">
+                {nextMove.metaLine}
+              </div>
+            )}
 
             <div className="pt-4 border-t-[1.5px] border-[#F2D377]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <p className="text-xs font-semibold text-[#5C554E] max-w-[38ch]">
-                <span className="font-extrabold text-[#2B2623]">Why:</span>{' '}
-                {nextLesson.whyRecommended}
+              <p className="text-xs font-semibold text-[#5C554E] max-w-[40ch]">
+                <span className="font-extrabold text-[#2B2623]">Why this:</span>{' '}
+                {nextMove.why}
               </p>
               <button
                 type="button"
-                onClick={() =>
-                  setRoute({ view: 'lesson', lessonId: nextLesson.id, returnTab: 'home' })
-                }
+                onClick={() => setRoute(nextMove.route)}
                 className="cantoon-btn-primary inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[15px] whitespace-nowrap min-h-[48px] shrink-0"
               >
-                <span>{isBrandNew ? 'Start Lesson 1' : 'Continue lesson'}</span>
+                <span>{nextMove.ctaLabel}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -309,7 +380,7 @@ export const HomeScreen: React.FC = () => {
           )}
 
           {/* Daily Mission Card (Active Minutes) */}
-          <div className="cantoon-card p-5 space-y-3">
+          <div data-tour="home-daily-mission" className="cantoon-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#1F7A52]" aria-hidden="true" />
@@ -387,7 +458,7 @@ export const HomeScreen: React.FC = () => {
           </div>
 
           {/* Active Project Card */}
-          <div className="cantoon-card p-5 space-y-3">
+          <div data-tour="home-active-project" className="cantoon-card p-5 space-y-3">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-[11px] bg-[#FFF1E8] border border-[#F2B696] text-[#9E3F1A] flex items-center justify-center">
                 <FolderGit2 className="w-4 h-4" aria-hidden="true" />

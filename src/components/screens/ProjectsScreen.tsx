@@ -23,12 +23,31 @@ import { SandboxPlayground } from './SandboxPlayground.tsx';
 export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
   initialProjectId = null,
 }) => {
-  const { snapshot, saveProjectMilestone, setRoute } = useLearner();
+  const {
+    snapshot,
+    saveProjectMilestone,
+    setRoute,
+    tourProjectViewRequest,
+    clearTourProjectViewRequest,
+  } = useLearner();
   const [activeProjectId, setActiveProjectId] = useState<string | null>(initialProjectId);
   const [activeMilestoneId, setActiveMilestoneId] = useState<string>('m1');
   const [resultMap, setResultMap] = useState<Record<string, ExecutionResult | null>>({});
   const [running, setRunning] = useState(false);
   const [runtimeLabel, setRuntimeLabel] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!tourProjectViewRequest) return;
+    if (tourProjectViewRequest.mode === 'overview') {
+      setActiveProjectId(null);
+    } else if (tourProjectViewRequest.mode === 'open' && tourProjectViewRequest.projectId) {
+      setActiveProjectId(tourProjectViewRequest.projectId);
+      if (tourProjectViewRequest.milestoneId) {
+        setActiveMilestoneId(tourProjectViewRequest.milestoneId);
+      }
+    }
+    clearTourProjectViewRequest();
+  }, [tourProjectViewRequest, clearTourProjectViewRequest]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +138,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
           {/* Left: Milestone Accordion */}
-          <div className="space-y-3">
+          <div data-tour="projects-milestones" className="space-y-3">
             <p className="text-sm font-semibold text-[#5C554E] leading-relaxed">{activeProject.subtitle}</p>
 
             {activeProject.milestones.map((m) => {
@@ -169,7 +188,10 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
                   </button>
 
                   {isOpen && (
-                    <div className="px-4 pb-4 pt-3 border-t border-[#EAE1D3] space-y-3 text-sm text-[#5C554E]">
+                    <div
+                      data-tour="projects-task"
+                      className="px-4 pb-4 pt-3 border-t border-[#EAE1D3] space-y-3 text-sm text-[#5C554E]"
+                    >
                       <p className="font-semibold leading-relaxed">{m.prompt}</p>
                       {m.recommendedLessonLabel && (() => {
                         const recDone =
@@ -243,49 +265,53 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
 
           {/* Right: Crisp Editor & Verification Console */}
           <div className="space-y-4 min-w-0">
-            <CodeEditor
-              filename={`${activeProject.id}_${milestone.id}.py`}
-              value={code}
-              onChange={(val) =>
-                saveProjectMilestone({
-                  projectId: activeProject.id,
-                  milestoneId: milestone.id,
-                  savedCode: val,
-                })
-              }
-              onRun={() => void handleRunMilestone()}
-              onReset={() =>
-                saveProjectMilestone({
-                  projectId: activeProject.id,
-                  milestoneId: milestone.id,
-                  savedCode: milestone.starterCode,
-                })
-              }
-              runLabel="Verify milestone"
-              errorLine={result?.kind === 'syntax-error' ? result.line : null}
-              fontSize={snapshot.preferences.editorFontSize}
-              tabSize={snapshot.preferences.editorTabSize}
-              showLineNumbers={snapshot.preferences.editorLineNumbers}
-              darkWell={snapshot.preferences.editorDarkWell}
-              isRunning={running}
-              mode={result?.mode === 'preview' ? 'preview' : 'sandbox'}
-              runtimeLabel={runtimeLabel}
-            />
-            <OutputPanel result={result} isRunning={running} />
-            <FeedbackPanel
-              result={result}
-              passedMessage={
-                milestone.hiddenTests.length > 0
-                  ? `${milestone.label} verified — all visible and hidden variants passed.`
-                  : `${milestone.label} passed all visible checks.`
-              }
-              onContinue={
-                milestone.order < activeProject.milestones.length
-                  ? () => setActiveMilestoneId(activeProject.milestones[milestone.order].id)
-                  : undefined
-              }
-              continueLabel="Next milestone"
-            />
+            <div data-tour="projects-editor">
+              <CodeEditor
+                filename={`${activeProject.id}_${milestone.id}.py`}
+                value={code}
+                onChange={(val) =>
+                  saveProjectMilestone({
+                    projectId: activeProject.id,
+                    milestoneId: milestone.id,
+                    savedCode: val,
+                  })
+                }
+                onRun={() => void handleRunMilestone()}
+                onReset={() =>
+                  saveProjectMilestone({
+                    projectId: activeProject.id,
+                    milestoneId: milestone.id,
+                    savedCode: milestone.starterCode,
+                  })
+                }
+                runLabel="Verify milestone"
+                errorLine={result?.kind === 'syntax-error' ? result.line : null}
+                fontSize={snapshot.preferences.editorFontSize}
+                tabSize={snapshot.preferences.editorTabSize}
+                showLineNumbers={snapshot.preferences.editorLineNumbers}
+                darkWell={snapshot.preferences.editorDarkWell}
+                isRunning={running}
+                mode={result?.mode === 'preview' ? 'preview' : 'sandbox'}
+                runtimeLabel={runtimeLabel}
+              />
+            </div>
+            <div data-tour="projects-verify-output" className="space-y-4">
+              <OutputPanel result={result} isRunning={running} />
+              <FeedbackPanel
+                result={result}
+                passedMessage={
+                  milestone.hiddenTests.length > 0
+                    ? `${milestone.label} verified — all visible and hidden variants passed.`
+                    : `${milestone.label} passed all visible checks.`
+                }
+                onContinue={
+                  milestone.order < activeProject.milestones.length
+                    ? () => setActiveMilestoneId(activeProject.milestones[milestone.order].id)
+                    : undefined
+                }
+                continueLabel="Next milestone"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -304,7 +330,7 @@ export const ProjectsScreen: React.FC<{ initialProjectId?: string | null }> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div data-tour="projects-cards" className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {PROJECTS.map((proj, pIdx) => {
           const verifiedCount = proj.milestones.filter((m) => {
             const r = snapshot.projects[`${proj.id}:${m.id}`];

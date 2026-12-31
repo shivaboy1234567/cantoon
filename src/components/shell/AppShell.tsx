@@ -6,10 +6,13 @@ import {
   FolderGit2,
   UserCircle2,
   LogIn,
+  HelpCircle,
 } from 'lucide-react';
 import { useLearner } from '../../context/LearnerContext.tsx';
 import { TRACKS } from '../../data/curriculum.ts';
+import { shouldAutoShowTour } from '../../engine/trailGuide.ts';
 import { BrandMark } from '../shared/Primitives.tsx';
+import { SpotlightTour } from './SpotlightTour.tsx';
 import type { NavTab } from '../../types/cantoon.ts';
 
 const NAV_ITEMS: {
@@ -79,8 +82,37 @@ export const AppShell: React.FC<{
   onSelectTab: (tab: NavTab) => void;
   children: React.ReactNode;
 }> = ({ activeTab, onSelectTab, children }) => {
-  const { dueReviews, snapshot, user, signIn, setRoute } = useLearner();
+  const {
+    dueReviews,
+    snapshot,
+    user,
+    signIn,
+    setRoute,
+    startTour,
+    markTabVisited,
+    returningAfterBreak,
+    activeTourId,
+  } = useLearner();
   const activeTrack = TRACKS.find((t) => t.id === snapshot.preferences.activeTrackId) ?? TRACKS[0];
+
+  // Auto-offer contextual tour once per section on first visit.
+  // Combine rather than stack on Home when Welcome Back banner is shown.
+  React.useEffect(() => {
+    const alreadyVisited = Boolean(snapshot.journey?.visitedTabs?.[activeTab]);
+    markTabVisited(activeTab);
+
+    if (activeTourId) return;
+    if (alreadyVisited) return;
+    if (activeTab === 'home' && returningAfterBreak) return;
+    if (!shouldAutoShowTour(snapshot.journey, activeTab)) return;
+
+    const timer = setTimeout(() => {
+      startTour(activeTab);
+    }, 350);
+    return () => clearTimeout(timer);
+    // Intentionally keyed on activeTab so closing/dismissing doesn't immediately re-open on the same visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   return (
     <div className="min-h-screen flex text-[#2B2623]">
@@ -156,6 +188,18 @@ export const AppShell: React.FC<{
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => startTour(activeTab)}
+            aria-label="Show me around this section"
+            title="Show me around"
+            data-tour-trigger="true"
+            className="w-full flex items-center justify-center lg:justify-start gap-2.5 px-3 py-2 rounded-[14px] text-xs font-bold text-[#5C554E] bg-[#FCF7EE] hover:bg-[#ECF6FF] hover:text-[#165482] border-[1.5px] border-[#EAE1D3] transition-colors min-h-[40px]"
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden lg:inline whitespace-nowrap">Show me around</span>
+          </button>
+
           {user ? (
             <button
               type="button"
@@ -188,6 +232,27 @@ export const AppShell: React.FC<{
 
       {/* Main Content */}
       <main className="flex-1 min-w-0 pb-[84px] md:pb-10">
+        {/* Compact mobile utility bar with Show me around */}
+        <div className="md:hidden sticky top-0 z-30 h-[52px] px-4 bg-[#FCF7EE]/95 backdrop-blur-sm border-b border-[#EAE1D3] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => onSelectTab('home')}
+            className="inline-flex items-center gap-2"
+            aria-label="Cantoon home"
+          >
+            <BrandMark size={28} />
+            <span className="font-display text-[17px] font-semibold text-[#2B2623]">Cantoon</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => startTour(activeTab)}
+            aria-label="Show me around this section"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border-[1.5px] border-[#EAE1D3] text-[11px] font-bold text-[#5C554E] hover:bg-[#ECF6FF] hover:text-[#165482] min-h-[34px]"
+          >
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Guide</span>
+          </button>
+        </div>
         {children}
       </main>
 
@@ -227,6 +292,9 @@ export const AppShell: React.FC<{
           );
         })}
       </nav>
+
+      {/* Pip's Trail Guide Spotlight Tour */}
+      <SpotlightTour />
     </div>
   );
 };

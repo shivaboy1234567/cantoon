@@ -509,8 +509,8 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
           <span className="hidden sm:inline">Save & exit</span>
         </button>
 
-        <div className="flex-1 max-w-[440px] flex items-center gap-3 min-w-0">
-          <span className="hidden md:inline text-xs font-bold text-[#766D64] whitespace-nowrap truncate">
+        <div className="flex-1 max-w-[560px] flex items-center gap-3 min-w-0">
+          <span className="hidden md:inline text-xs font-bold text-[#766D64] whitespace-nowrap shrink-0">
             {lesson.title}
           </span>
           <ProgressPill
@@ -519,7 +519,7 @@ export const LessonWorkspace: React.FC<{ lessonId: string; returnTab: NavTab }> 
             label={`Lesson progress: step ${safeStepIdx + 1} of ${lesson.steps.length}`}
             size="md"
           />
-          <span className="text-xs font-bold text-[#5C554E] tabular-nums whitespace-nowrap">
+          <span className="text-xs font-bold text-[#5C554E] tabular-nums whitespace-nowrap shrink-0">
             {safeStepIdx + 1}/{lesson.steps.length}
           </span>
         </div>

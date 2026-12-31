@@ -42,7 +42,7 @@ export const PracticeScreen: React.FC = () => {
       </div>
 
       {/* Top Review Queue Card */}
-      <section className="cantoon-card p-6 sm:p-7 space-y-4">
+      <section data-tour="practice-review-queue" className="cantoon-card p-6 sm:p-7 space-y-4">
         {dueReviews.length > 0 ? (
           <>
             <div className="flex items-center gap-2 text-xs font-bold text-[#745000]">
@@ -92,7 +92,7 @@ export const PracticeScreen: React.FC = () => {
       </section>
 
       {/* 3 Pastel Drill Shortcuts */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <section data-tour="practice-quick-drills" className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <button
           type="button"
           onClick={() =>
@@ -137,7 +137,7 @@ export const PracticeScreen: React.FC = () => {
       </section>
 
       {/* Target a Concept Grid */}
-      <section className="space-y-3">
+      <section data-tour="practice-concepts" className="space-y-3">
         <h2 className="font-display text-xl font-semibold text-[#2B2623]">Target a concept</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {sortedConcepts.map((c) => {

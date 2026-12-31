@@ -778,7 +778,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
           firstMismatch = {
             inputLabel: c.tc.input ? `Input: ${c.tc.input.replace(/\n/g, ', ')}` : c.tc.label,
             expected: expectedNorm,
-            actual: actualNorm || '(no output)',
+            actual: actualNorm,
           };
         }
       } else {
@@ -944,7 +944,7 @@ export async function executeCodeInSandbox(req: ExecuteRequest): Promise<Executi
         const actualNorm = runRes.stdout.trim();
         const expectedNorm = c.tc.expected.trim();
         let passed = compareTestOutput(actualNorm, expectedNorm, c.tc.caseInsensitive);
-        let failureActual = actualNorm || '(no output)';
+        let failureActual = actualNorm;
 
         if (passed && req.language === 'python' && c.tc.checkVar) {
           const idx = runRes.stderr.lastIndexOf(varSentinel);

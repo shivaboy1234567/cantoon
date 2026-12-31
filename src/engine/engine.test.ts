@@ -490,4 +490,90 @@ test('sandboxExecutionAdapter refuses to grade exercises offline with JS preview
   }
 });
 
+test('No write exercise or project milestone asks learners to read input() when starterCode already calls input()', async () => {
+  const { LESSONS, PROJECTS } = await import('../data/curriculum.ts');
 
+  const hasUncommentedInputCall = (code: string): boolean => {
+    const lines = code.split(/\r?\n/);
+    return lines.some((rawLine) => {
+      const stripped = rawLine.trim();
+      if (!stripped || stripped.startsWith('#')) return false;
+      // Strip inline comment outside basic quotes
+      const noComment = rawLine.replace(/(["'])(?:\\.|(?!\1).)*\1|#.*$/g, (m) =>
+        m.startsWith('#') ? '' : '""',
+      );
+      return /\binput\s*\(/.test(noComment);
+    });
+  };
+
+  const asksToReadInput = (prompt: string): boolean => {
+    if (/already\s+(read|reads|loaded|holds)/i.test(prompt)) return false;
+    return /\bread\b[^.]*\binput\s*\(/i.test(prompt) || /^read\b/i.test(prompt.trim());
+  };
+
+  for (const lesson of LESSONS) {
+    for (const step of lesson.steps) {
+      if (step.mode !== 'write' || !step.starterCode) continue;
+      if (asksToReadInput(step.prompt)) {
+        assert.equal(
+          hasUncommentedInputCall(step.starterCode),
+          false,
+          `Lesson ${lesson.id} step ${step.id} asks learner to read input() while starterCode already calls input() uncommented:\n${step.starterCode}`,
+        );
+      }
+    }
+  }
+
+  for (const project of PROJECTS) {
+    for (const milestone of project.milestones) {
+      if (!milestone.starterCode) continue;
+      if (asksToReadInput(milestone.prompt)) {
+        assert.equal(
+          hasUncommentedInputCall(milestone.starterCode),
+          false,
+          `Project ${project.id} milestone ${milestone.id} asks learner to read input() while starterCode already calls input() uncommented:\n${milestone.starterCode}`,
+        );
+      }
+    }
+  }
+});
+
+test('l3-write-str comments out starter input() lines and accepts both starter and from-scratch solutions', async () => {
+  const { LESSONS } = await import('../data/curriculum.ts');
+  const { executeCodeInSandbox } = await import('../../server/codeRunner.ts');
+
+  const l3 = LESSONS.find((l) => l.id === 'py-u1-l3');
+  assert.ok(l3, 'Missing py-u1-l3');
+  const step = l3.steps.find((s) => s.id === 'l3-write-str');
+  assert.ok(step, 'Missing l3-write-str');
+  assert.ok(step.starterCode?.includes('#level = int(input())'));
+  assert.ok(step.starterCode?.includes('#next_level = level + 1'));
+
+  const tests = step.tests ?? [];
+  assert.ok(tests.length >= 2);
+
+  // Untouched starter code prints nothing -> actual must be '' (NOT '(no output)')
+  const untouchedPreview = await previewExecutionAdapter.run('python', step.starterCode!, tests);
+  assert.equal(untouchedPreview.kind, 'logic-mismatch');
+  assert.ok(untouchedPreview.testResults && untouchedPreview.testResults.length > 0);
+  assert.equal(untouchedPreview.testResults[0].actual, '');
+
+  const untouchedLive = await executeCodeInSandbox({
+    language: 'python',
+    code: step.starterCode!,
+    tests,
+  });
+  assert.equal(untouchedLive.kind, 'logic-mismatch');
+  assert.ok(untouchedLive.testResults && untouchedLive.testResults.length > 0);
+  assert.equal(untouchedLive.testResults[0].actual, '');
+
+  // From-scratch solution must pass real Python
+  const scratchCode = 'n = int(input())\nprint("Next: " + str(n + 1))';
+  const scratchLive = await executeCodeInSandbox({
+    language: 'python',
+    code: scratchCode,
+    tests,
+  });
+  assert.equal(scratchLive.kind, 'ok');
+  assert.equal(scratchLive.testResults.every((t) => t.passed), true);
+});

@@ -7,6 +7,7 @@ import type {
   MasteryState,
 } from '../types/cantoon.ts';
 import { CONCEPTS, PROJECTS } from '../data/curriculum.ts';
+import { createEmptyJourneyState } from './trailGuide.ts';
 
 export const REVIEW_INTERVALS_DAYS = [1, 3, 7, 16] as const;
 export const MAX_DAILY_REVIEW_QUEUE = 15;
@@ -72,6 +73,7 @@ export function createEmptySnapshot(): LearnerStateSnapshot {
     projects: {},
     events: [],
     unitSkips: {},
+    journey: createEmptyJourneyState(),
   };
 }
 

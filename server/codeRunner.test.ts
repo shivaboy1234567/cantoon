@@ -140,3 +140,18 @@ test('real C (GCC) and C++ (G++) compile, run stdin/stdout, and report syntax er
     assert.ok(cppErr.line >= 3);
   }
 });
+
+test('real Python reports empty string actual (not "(no output)") when nothing is printed', async () => {
+  const res = await executeCodeInSandbox({
+    language: 'python',
+    code: 'x = 1',
+    tests: [{ id: 'empty-1', label: 'Expects Next: 7', expected: 'Next: 7' }],
+  });
+  assert.equal(res.kind, 'logic-mismatch');
+  if (res.kind === 'logic-mismatch') {
+    assert.ok(res.testResults && res.testResults.length > 0);
+    assert.equal(res.testResults[0].actual, '');
+    assert.equal(res.testResults[0].expected, 'Next: 7');
+  }
+});
+
